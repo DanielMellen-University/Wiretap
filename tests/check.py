@@ -214,7 +214,7 @@ class CaptureTests(unittest.TestCase):
     def test_describes_ipv6_endpoints(self):
         result = inspect(header() + record(ethernet(ipv6(protocol=59), 0x86DD)))
         self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertIn("IPv6 2001:db8:0:0:0:0:0:1 -> 2001:db8:0:0:0:0:0:2", result.stdout)
+        self.assertIn("IPv6 2001:db8::1 -> 2001:db8::2", result.stdout)
         self.assertIn("IP protocol 59", result.stdout)
 
     def test_explains_invalid_and_short_ipv6_headers(self):
@@ -301,6 +301,20 @@ class CaptureTests(unittest.TestCase):
         frame = ethernet(ipv6(hop[:-1], protocol=0), 0x86DD)
         result = inspect(header() + record(frame))
         self.assertIn("truncated IPv6 extension header", result.stdout)
+
+
+    def test_ipv6_compression_handles_ties_ending_runs_and_unspecified(self):
+        addresses = (
+            ("00000000000100000000000200030004", "::1:0:0:2:3:4"),
+            ("20010db8000100020000000000000000", "2001:db8:1:2::"),
+            ("00000000000000000000000000000000", "::"),
+            ("00010000000200030004000500060007", "1:0:2:3:4:5:6:7"),
+        )
+        for source, expected in addresses:
+            data = ipv6(protocol=59)
+            data = data[:8] + bytes.fromhex(source) + data[24:]
+            result = inspect(header() + record(ethernet(data, 0x86DD)))
+            self.assertIn(f"IPv6 {expected} -> 2001:db8::2", result.stdout)
 
 
 if __name__ == "__main__":

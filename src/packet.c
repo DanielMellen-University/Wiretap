@@ -240,11 +240,40 @@ static void print_ipv4(FILE *out, const uint8_t *ip)
 
 static void print_ipv6(FILE *out, const uint8_t *ip)
 {
+    uint16_t words[8];
+    size_t run_start = 0;
+    size_t run_length = 0;
+    size_t best_start = 0;
+    size_t best_length = 0;
+
     for (size_t word = 0; word < 8; ++word) {
-        if (word != 0) {
+        words[word] = big16(ip + word * 2u);
+        if (words[word] == 0) {
+            if (run_length == 0) {
+                run_start = word;
+            }
+            ++run_length;
+            if (run_length > best_length) {
+                best_start = run_start;
+                best_length = run_length;
+            }
+        } else {
+            run_length = 0;
+        }
+    }
+    if (best_length < 2) {
+        best_length = 0;
+    }
+    for (size_t word = 0; word < 8;) {
+        if (best_length != 0 && word == best_start) {
+            fputs("::", out);
+            word += best_length;
+            continue;
+        }
+        if (word != 0 && (best_length == 0 || word != best_start + best_length)) {
             fputc(':', out);
         }
-        fprintf(out, "%x", (unsigned)big16(ip + word * 2u));
+        fprintf(out, "%x", (unsigned)words[word++]);
     }
 }
 
