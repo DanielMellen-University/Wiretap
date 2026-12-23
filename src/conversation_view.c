@@ -81,11 +81,34 @@ static bool draw_records(const Terminal *terminal, const ConversationFile *index
     }
     printf("Saved packet conversations | %" PRIu32 " scanned%s\n",
            index->scanned, index->limited ? " (scan limit)" : "");
-    puts("Up/Down selects a packet. Q quits.");
+    puts("Up/Down selects a packet. Enter follows it. Q quits.");
     conversation_endpoints(stdout, &index->events[cursor].key);
     for (size_t i = first; i < index->count && i - first < width; ++i) {
         fputs(i == cursor ? "> " : "  ", stdout);
         conversation_row(stdout, &index->events[i], index->nanoseconds);
+    }
+    return fflush(stdout) == 0;
+}
+
+static bool draw_group(const Terminal *terminal, const ConversationFile *index,
+                       const ConversationEvent **matches, size_t count, size_t cursor)
+{
+    unsigned rows, columns;
+    size_t width, first;
+    terminal_screen_size(&rows, &columns);
+    (void)columns;
+    width = visible_rows(rows);
+    first = page_start(cursor, width);
+    if (!terminal_screen_clear(terminal)) {
+        return false;
+    }
+    printf("Following conversation | %zu packets%s\n",
+           count, index->limited ? " (scan limit)" : "");
+    puts("Up/Down scrolls. Esc returns to the packet list. Q quits.");
+    conversation_endpoints(stdout, &matches[0]->key);
+    for (size_t i = first; i < count && i - first < width; ++i) {
+        fputs(i == cursor ? "> " : "  ", stdout);
+        conversation_row(stdout, matches[i], index->nanoseconds);
     }
     return fflush(stdout) == 0;
 }
@@ -95,6 +118,9 @@ int conversation_view_select(const char *path)
     Terminal terminal = {0};
     ConversationFile index;
     size_t cursor = 0;
+    size_t group_cursor = 0;
+    size_t group_count = 0;
+    const ConversationEvent **matches;
     int result = 0;
     const char *error;
     if (!terminal_available()) {
@@ -112,25 +138,46 @@ int conversation_view_select(const char *path)
         conversation_close(&index);
         return 0;
     }
+    matches = malloc(index.count * sizeof matches[0]);
+    if (matches == NULL) {
+        fputs("Wiretap: Not enough memory to show conversations.\n", stderr);
+        conversation_close(&index);
+        return 1;
+    }
     if (!terminal_start(&terminal) || !terminal_screen_start(&terminal)) {
         fputs("Wiretap: Screen updates unavailable. Use --follow-record for plain output.\n", stderr);
         terminal_stop(&terminal);
+        free(matches);
         conversation_close(&index);
         return 2;
     }
-    while (draw_records(&terminal, &index, cursor)) {
+    while (group_count != 0 ? draw_group(&terminal, &index, matches, group_count, group_cursor) :
+           draw_records(&terminal, &index, cursor)) {
         TerminalKey key;
         do {
             key = terminal_poll(&terminal, 250);
         } while (key == KEY_NONE);
-        if (key == KEY_QUIT || key == KEY_ESCAPE) {
+        if (key == KEY_QUIT || (key == KEY_ESCAPE && group_count == 0)) {
             goto done;
         }
-        cursor = move_cursor(cursor, index.count, key);
+        if (group_count != 0) {
+            if (key == KEY_ESCAPE) {
+                group_count = 0;
+            } else {
+                group_cursor = move_cursor(group_cursor, group_count, key);
+            }
+        } else if (key == KEY_ENTER) {
+            group_count = conversation_group(index.events, index.count, &index.events[cursor].key,
+                                             matches, index.count);
+            group_cursor = 0;
+        } else {
+            cursor = move_cursor(cursor, index.count, key);
+        }
     }
     result = 1;
 done:
     terminal_stop(&terminal);
+    free(matches);
     conversation_close(&index);
     return result;
 }

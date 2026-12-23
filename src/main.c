@@ -17,6 +17,7 @@ static void usage(FILE *out)
           "Usage: wiretap [--interface <name|number> [--authorized]]\n"
           "Usage: wiretap --pick-interface\n"
           "Usage: wiretap --view-recorded <file.pcap>\n"
+          "Usage: wiretap --follow <file.pcap>\n"
           "Usage: wiretap --follow-record <packet-number> <file.pcap>\n"
           "Usage: wiretap --capture-summary <local-interface> --authorized\n", out);
 }
@@ -137,6 +138,13 @@ int main(int argc, char *argv[])
     }
     if (argc == 3 && strcmp(argv[1], "--view-recorded") == 0) {
         return view_recorded(argv[2]);
+    }
+    if (argc >= 2 && strcmp(argv[1], "--follow") == 0) {
+        if (argc != 3) {
+            fputs("Wiretap: --follow needs one saved PCAP file.\n", stderr);
+            return 2;
+        }
+        return conversation_view_select(argv[2]);
     }
     if (argc >= 2 && strcmp(argv[1], "--follow-record") == 0) {
         uint64_t selected;
