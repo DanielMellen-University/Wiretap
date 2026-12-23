@@ -8,7 +8,7 @@ endif()
 
 set(wiretap_ui_sources src/main.c src/capture.c src/packet.c src/summary.c src/frame_list.c
     src/live.c src/interfaces.c ${wiretap_linux_framing} src/view.c src/app_summary.c src/app_tls.c src/terminal.c src/picker.c
-    src/filter.c src/filter_edit.c src/live_rows.c src/conversation.c src/conversation_file.c src/conversation_render.c src/conversation_view.c src/conversation_text.c)
+    src/filter.c src/filter_edit.c src/live_rows.c src/conversation.c src/conversation_file.c src/conversation_render.c src/conversation_view.c src/conversation_text.c src/bandwidth.c src/bandwidth_view.c src/bandwidth_scope.c src/bandwidth_file.c src/bandwidth_labels.c)
 add_executable(wiretap ${wiretap_ui_sources} src/live_linux.c src/live_windows.c)
 function(wiretap_strict target)
     set_target_properties(${target} PROPERTIES C_STANDARD 11 C_STANDARD_REQUIRED YES C_EXTENSIONS NO)
@@ -27,6 +27,10 @@ endif()
 include(CTest)
 if(BUILD_TESTING)
     find_package(Python3 REQUIRED COMPONENTS Interpreter)
+    add_executable(wiretap-bandwidth-test tests/bandwidth_test.c src/bandwidth.c src/conversation.c)
+    target_include_directories(wiretap-bandwidth-test PRIVATE src)
+    wiretap_strict(wiretap-bandwidth-test)
+    add_test(NAME wiretap-bandwidth COMMAND wiretap-bandwidth-test)
     add_executable(wiretap-conversation-test tests/conversation_test.c src/conversation.c src/conversation_file.c src/conversation_text.c src/packet.c src/capture.c)
     target_include_directories(wiretap-conversation-test PRIVATE src)
     wiretap_strict(wiretap-conversation-test)
@@ -80,6 +84,13 @@ if(BUILD_TESTING)
     if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
         add_test(NAME wiretap-conversation-ui COMMAND "${Python3_EXECUTABLE}"
             "${CMAKE_CURRENT_SOURCE_DIR}/tests/conversation_ui.py" "$<TARGET_FILE:wiretap>")
+        add_executable(wiretap-bandwidth-ui-test ${wiretap_ui_sources} tests/bandwidth_live_fixture.c)
+        target_include_directories(wiretap-bandwidth-ui-test PRIVATE src)
+        target_compile_definitions(wiretap-bandwidth-ui-test PRIVATE WIRETAP_TEST_ONLY
+            WIRETAP_TEST_INTERFACE_INVENTORY WIRETAP_FILTER_UI_FIXTURE)
+        wiretap_strict(wiretap-bandwidth-ui-test)
+        add_test(NAME wiretap-bandwidth-ui COMMAND "${Python3_EXECUTABLE}"
+            "${CMAKE_CURRENT_SOURCE_DIR}/tests/bandwidth_ui.py" "$<TARGET_FILE:wiretap-bandwidth-ui-test>")
         # The PTY smoke uses the real CLI but cannot open a live socket.
         add_executable(wiretap-picker-test ${wiretap_ui_sources})
         target_compile_definitions(wiretap-picker-test PRIVATE WIRETAP_TEST_ONLY WIRETAP_TEST_INTERFACE_INVENTORY)
@@ -94,6 +105,8 @@ if(BUILD_TESTING)
         add_test(NAME wiretap-filter-ui COMMAND "${Python3_EXECUTABLE}"
             "${CMAKE_CURRENT_SOURCE_DIR}/tests/filter_ui.py" "$<TARGET_FILE:wiretap-filter-ui-test>")
     endif()
+    add_test(NAME wiretap-bandwidth-cli COMMAND "${Python3_EXECUTABLE}"
+        "${CMAKE_CURRENT_SOURCE_DIR}/tests/bandwidth_cli.py" "$<TARGET_FILE:wiretap>")
     add_test(NAME wiretap-conversation-cli COMMAND "${Python3_EXECUTABLE}"
         "${CMAKE_CURRENT_SOURCE_DIR}/tests/conversation_cli.py" "$<TARGET_FILE:wiretap>"
         "$<TARGET_FILE:wiretap-conversation-test>")
