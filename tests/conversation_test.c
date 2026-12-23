@@ -1,4 +1,5 @@
 #include "conversation.h"
+#include "conversation_file.h"
 
 #define CHECK(condition) do { if (!(condition)) { \
     fprintf(stderr, "line %d: %s\n", __LINE__, #condition); return 1; \
@@ -106,6 +107,20 @@ int main(void)
         CHECK(matches[0] == &events[1] && matches[1] == &events[2]);
         CHECK(matches[2] == &events[3] && matches[3] == &events[0]);
         CHECK(conversation_group(events, 5, &event.key, NULL, 0) == 0);
+    }
+    {
+        ConversationEvent events[3] = {event, event, event};
+        ConversationFile index = {events, 3, 7, false, true};
+        events[0].ordinal = 1;
+        events[1].ordinal = 4;
+        events[2].ordinal = 7;
+        CHECK(conversation_record(&index, 1) == events);
+        CHECK(conversation_record(&index, 4) == events + 1);
+        CHECK(conversation_record(&index, 7) == events + 2);
+        CHECK(conversation_record(&index, 0) == NULL && conversation_record(&index, 2) == NULL);
+        CHECK(conversation_record(&index, 8) == NULL);
+        index.count = 0;
+        CHECK(conversation_record(&index, 4) == NULL);
     }
     return 0;
 }

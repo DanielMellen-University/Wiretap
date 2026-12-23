@@ -16,6 +16,7 @@ typedef struct {
 
 /* A bounded prefix of a saved PCAP. No application bytes are retained here. */
 const char *conversation_load(const char *path, ConversationFile *index);
+const ConversationEvent *conversation_record(const ConversationFile *index, uint32_t ordinal);
 void conversation_close(ConversationFile *index);
 
 #endif

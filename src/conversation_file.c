@@ -69,3 +69,21 @@ void conversation_close(ConversationFile *index)
     free(index->events);
     *index = (ConversationFile){0};
 }
+
+const ConversationEvent *conversation_record(const ConversationFile *index, uint32_t ordinal)
+{
+    size_t first = 0;
+    size_t last = index->count;
+    while (first < last) {
+        size_t middle = first + (last - first) / 2u;
+        uint32_t candidate = index->events[middle].ordinal;
+        if (candidate < ordinal) {
+            first = middle + 1u;
+        } else if (candidate > ordinal) {
+            last = middle;
+        } else {
+            return &index->events[middle];
+        }
+    }
+    return NULL;
+}
