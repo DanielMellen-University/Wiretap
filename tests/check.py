@@ -317,5 +317,17 @@ class CaptureTests(unittest.TestCase):
             self.assertIn(f"IPv6 {expected} -> 2001:db8::2", result.stdout)
 
 
+    def test_counts_metadata_for_rows_not_displayed(self):
+        frame = ethernet(ipv4(udp()))
+        ping = ethernet(ipv4(bytes((8, 0)) + bytes(6), protocol=1))
+        data = header() + record(frame) + record(frame, original=len(frame) + 12) + record(ping)
+        result = inspect(data, "--limit", "1")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn(f"UDP: 2 packets, {2 * len(frame)} captured bytes", result.stdout)
+        self.assertIn(f"ICMP: 1 packets, {len(ping)} captured bytes", result.stdout)
+        self.assertIn("Partially captured: 1 packets", result.stdout)
+        self.assertIn("Packets read: 3", result.stdout)
+
+
 if __name__ == "__main__":
     unittest.main()
