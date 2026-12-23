@@ -2,6 +2,7 @@
 #include "packet.h"
 #include "live.h"
 #include "interfaces.h"
+#include "picker.h"
 #include "summary.h"
 #include "view.h"
 #include <inttypes.h>
@@ -12,6 +13,7 @@ static void usage(FILE *out)
 {
     fputs("Usage: wiretap [--summary | --limit N] [--] <file.pcap>\n"
           "Usage: wiretap [--help | --version | --list-interfaces]\n"
+          "Usage: wiretap --pick-interface\n"
           "Usage: wiretap --view-recorded <file.pcap>\n"
           "Usage: wiretap --capture-summary <local-interface> --authorized\n", out);
 }
@@ -115,6 +117,9 @@ int main(int argc, char *argv[])
     bool limit_set = false;
     bool options = true;
 
+    if (argc == 2 && strcmp(argv[1], "--pick-interface") == 0) {
+        return picker_preview();
+    }
     if (argc == 3 && strcmp(argv[1], "--view-recorded") == 0) {
         return view_recorded(argv[2]);
     }

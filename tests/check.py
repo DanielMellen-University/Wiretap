@@ -88,6 +88,12 @@ class CommandTests(unittest.TestCase):
             self.assertEqual(result.returncode, 2)
             self.assertIn("select one local interface and confirm authorization", result.stderr)
 
+    def test_picker_refuses_redirected_input(self):
+        result = run("--pick-interface")
+        self.assertEqual(result.returncode, 2)
+        self.assertIn("interactive terminal", result.stderr)
+        self.assertEqual(result.stdout, "")
+
     def test_missing_arguments(self):
         result = run()
         self.assertEqual(result.returncode, 2)
