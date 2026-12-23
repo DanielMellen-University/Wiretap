@@ -309,11 +309,21 @@ class RecordedViewTests(unittest.TestCase):
                    for line in lines]
         result = inspect(header() + b"".join(map(record, packets)), "--view-recorded")
         self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertIn("An HTTP server replied with status 404.", result.stdout)
-        self.assertIn("An HTTP server replied with status 200.", result.stdout)
+        self.assertIn("An HTTP server replied with status 404 (the requested item was not found).", result.stdout)
+        self.assertIn("An HTTP server replied with status 200 (the request succeeded).", result.stdout)
         self.assertEqual(result.stdout.count("An HTTP server replied"), 2)
         for secret in ("private-reason", "fixture-cookie", "private-body", "unsafe"):
             self.assertNotIn(secret, result.stdout)
+
+    def test_http_standard_and_unfamiliar_status_codes_get_safe_meanings(self):
+        packets = [ethernet(ipv4(tcp(flags=0x18, source=80,
+                                    payload=f"HTTP/1.1 {code} \r\n".encode()), protocol=6))
+                   for code in (401, 302, 499, 599)]
+        result = inspect(header() + b"".join(map(record, packets)), "--view-recorded")
+        for code, meaning in ((401, "sign-in is required"), (302, "the server indicated a redirect"),
+                              (499, "the server reported a request problem"),
+                              (599, "the server reported a problem")):
+            self.assertIn(f"status {code} ({meaning}).", result.stdout)
 
     def test_nanos_and_missing_endpoints(self):
         result = inspect(header(nano=True, linktype=12345) +

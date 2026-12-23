@@ -189,6 +189,31 @@ static bool http_request(FILE *out, const uint8_t *data, size_t line)
     return false;
 }
 
+static const char *http_status_meaning(unsigned code)
+{
+    switch (code) {
+    case 200: return "the request succeeded";
+    case 201: return "something was created";
+    case 204: return "the request succeeded with no content";
+    case 304: return "the requested copy has not changed";
+    case 400: return "the request was not accepted";
+    case 401: return "sign-in is required";
+    case 403: return "access was denied";
+    case 404: return "the requested item was not found";
+    case 429: return "too many requests were sent";
+    case 500: return "the server reported a problem";
+    case 503: return "the server is temporarily unavailable";
+    default: break;
+    }
+    switch (code / 100u) {
+    case 1: return "more information from the server";
+    case 2: return "the request succeeded";
+    case 3: return "the server indicated a redirect";
+    case 4: return "the server reported a request problem";
+    default: return "the server reported a problem";
+    }
+}
+
 static bool http_response(FILE *out, const uint8_t *data, size_t line)
 {
     unsigned code;
@@ -204,7 +229,7 @@ static bool http_response(FILE *out, const uint8_t *data, size_t line)
     }
     code = (unsigned)(data[9] - '0') * 100u + (unsigned)(data[10] - '0') * 10u +
         (unsigned)(data[11] - '0');
-    fprintf(out, "An HTTP server replied with status %u.", code);
+    fprintf(out, "An HTTP server replied with status %u (%s).", code, http_status_meaning(code));
     return true;
 }
 
