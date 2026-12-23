@@ -440,6 +440,19 @@ class RecordedViewTests(unittest.TestCase):
         for hidden in ("asked DNS", "HTTP GET", "other.example"):
             self.assertNotIn(hidden, result.stdout)
 
+    def test_demo_generator_exercises_the_documented_cli(self):
+        demo = Path(__file__).resolve().parent.parent / "examples" / "make_demo.py"
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "example.pcap"
+            generated = subprocess.run([sys.executable, str(demo), "--protocol-summaries", str(path)],
+                                       capture_output=True, text=True, check=False, timeout=5)
+            self.assertEqual(generated.returncode, 0, generated.stderr)
+            result = run("--view-recorded", path)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("asked DNS for the address of example.com.", result.stdout)
+        self.assertIn("made an HTTP GET request.", result.stdout)
+        self.assertIn("advertised example.com as its site.", result.stdout)
+
     def test_nanos_and_missing_endpoints(self):
         result = inspect(header(nano=True, linktype=12345) +
                          record(b"synthetic", seconds=5, fraction=456789123, original=11),
