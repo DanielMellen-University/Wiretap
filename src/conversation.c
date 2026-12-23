@@ -1,5 +1,6 @@
 #include "conversation.h"
 
+#include <stdlib.h>
 #include <string.h>
 
 static int endpoint_order(const ConversationEndpoint *a, const ConversationEndpoint *b)
@@ -65,4 +66,32 @@ bool conversation_event(const Packet *packet, ConversationEvent *event,
     event->tcp_flags = packet->tcp_flags;
     event->icmp_type = packet->icmp_type;
     return true;
+}
+
+static int group_order(const void *left, const void *right)
+{
+    const ConversationEvent *a = *(const ConversationEvent *const *)left;
+    const ConversationEvent *b = *(const ConversationEvent *const *)right;
+    if (a->seconds != b->seconds) {
+        return (a->seconds > b->seconds) - (a->seconds < b->seconds);
+    }
+    if (a->fraction != b->fraction) {
+        return (a->fraction > b->fraction) - (a->fraction < b->fraction);
+    }
+    return (a->ordinal > b->ordinal) - (a->ordinal < b->ordinal);
+}
+
+size_t conversation_group(const ConversationEvent *events, size_t count,
+                          const ConversationKey *key, const ConversationEvent **matches, size_t capacity)
+{
+    size_t retained = 0;
+    for (size_t i = 0; i < count && retained < capacity; ++i) {
+        if (conversation_equal(&events[i].key, key)) {
+            matches[retained++] = &events[i];
+        }
+    }
+    if (retained > 1) {
+        qsort(matches, retained, sizeof matches[0], group_order);
+    }
+    return retained;
 }

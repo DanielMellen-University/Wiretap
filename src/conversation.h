@@ -33,6 +33,9 @@ typedef struct {
 
 bool conversation_event(const Packet *packet, ConversationEvent *event,
                         uint32_t ordinal, uint32_t seconds, uint32_t fraction, uint32_t original);
+/* Sort a selected key's events by exact capture time, then file order. */
+size_t conversation_group(const ConversationEvent *events, size_t count,
+                          const ConversationKey *key, const ConversationEvent **matches, size_t capacity);
 bool conversation_equal(const ConversationKey *a, const ConversationKey *b);
 
 #endif

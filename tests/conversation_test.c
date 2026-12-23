@@ -89,5 +89,23 @@ int main(void)
         CHECK(conversation_key(&packet, &reply, &from_a) && from_a);
         CHECK(conversation_equal(&request, &reply));
     }
+    {
+        ConversationEvent events[5] = {event, event, event, event, event};
+        const ConversationEvent *matches[5] = {0};
+        events[0].seconds = 10;
+        events[0].fraction = 50;
+        events[1].seconds = 9;
+        events[2].seconds = 10;
+        events[2].fraction = 49;
+        events[3].seconds = 10;
+        events[3].fraction = 50;
+        events[0].ordinal = 3;
+        events[3].ordinal = 2;
+        ++events[4].key.a.port;
+        CHECK(conversation_group(events, 5, &event.key, matches, 5) == 4);
+        CHECK(matches[0] == &events[1] && matches[1] == &events[2]);
+        CHECK(matches[2] == &events[3] && matches[3] == &events[0]);
+        CHECK(conversation_group(events, 5, &event.key, NULL, 0) == 0);
+    }
     return 0;
 }
