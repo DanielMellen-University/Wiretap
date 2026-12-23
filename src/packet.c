@@ -5,6 +5,38 @@ static uint16_t big16(const uint8_t *bytes)
     return (uint16_t)((uint16_t)(bytes[0] << 8) | (uint16_t)bytes[1]);
 }
 
+static void decode_ipv4(Packet *packet, const uint8_t *data, size_t length)
+{
+    size_t header_bytes;
+    size_t total_bytes;
+    uint16_t fragments;
+
+    if (length < 20) {
+        packet->note = "truncated IPv4 header";
+        return;
+    }
+    header_bytes = (size_t)(data[0] & 15u) * 4u;
+    total_bytes = big16(data + 2);
+    if ((data[0] >> 4) != 4 || header_bytes < 20 || total_bytes < header_bytes) {
+        packet->note = "invalid IPv4 header";
+        return;
+    }
+    if (length < header_bytes) {
+        packet->note = "truncated IPv4 options";
+        return;
+    }
+    packet->family = 4;
+    packet->source_ip = data + 12;
+    packet->destination_ip = data + 16;
+    packet->ip_protocol = data[9];
+    fragments = big16(data + 6);
+    packet->later_fragment = (fragments & 0x1fffu) != 0;
+    packet->fragmented = packet->later_fragment || (fragments & 0x2000u) != 0;
+    if (length < total_bytes) {
+        packet->note = "truncated IPv4 packet";
+    }
+}
+
 Packet packet_decode(const uint8_t *data, size_t length, uint32_t linktype)
 {
     Packet packet = {0};
@@ -35,6 +67,9 @@ Packet packet_decode(const uint8_t *data, size_t length, uint32_t linktype)
         packet.ether_type = big16(data + offset + 2);
         offset += 4;
     }
+    if (packet.ether_type == 0x0800u) {
+        decode_ipv4(&packet, data + offset, length - offset);
+    }
     return packet;
 }
 
@@ -43,6 +78,12 @@ static void print_mac(FILE *out, const uint8_t *mac)
     fprintf(out, "%02x:%02x:%02x:%02x:%02x:%02x", (unsigned)mac[0],
         (unsigned)mac[1], (unsigned)mac[2], (unsigned)mac[3],
         (unsigned)mac[4], (unsigned)mac[5]);
+}
+
+static void print_ipv4(FILE *out, const uint8_t *ip)
+{
+    fprintf(out, "%u.%u.%u.%u", (unsigned)ip[0], (unsigned)ip[1],
+        (unsigned)ip[2], (unsigned)ip[3]);
 }
 
 void packet_print(FILE *out, const Packet *packet)
@@ -56,6 +97,16 @@ void packet_print(FILE *out, const Packet *packet)
             fprintf(out, " | VLAN %u", (unsigned)packet->vlan_ids[i]);
         }
         fprintf(out, " | type 0x%04x", (unsigned)packet->ether_type);
+    }
+    if (packet->family == 4) {
+        fputs(" | IPv4 ", out);
+        print_ipv4(out, packet->source_ip);
+        fputs(" -> ", out);
+        print_ipv4(out, packet->destination_ip);
+        fprintf(out, " | IP protocol %u", (unsigned)packet->ip_protocol);
+        if (packet->fragmented) {
+            fputs(" | fragment", out);
+        }
     }
     if (packet->note != NULL) {
         fprintf(out, " | %s", packet->note);

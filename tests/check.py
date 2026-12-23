@@ -32,6 +32,15 @@ def ethernet(payload=b"", ethertype=0x0800):
     return bytes.fromhex("020000000002020000000001") + struct.pack("!H", ethertype) + payload
 
 
+def ipv4(payload=b"", protocol=17, fragments=0, options=b"", total=None):
+    if total is None:
+        total = 20 + len(options) + len(payload)
+    return struct.pack(
+        "!BBHHHBBH4s4s", 0x45 + len(options) // 4, 0, total, 0, fragments,
+        64, protocol, 0, bytes((192, 0, 2, 1)), bytes((198, 51, 100, 2)),
+    ) + options + payload
+
+
 def inspect(data, *args):
     with tempfile.TemporaryDirectory() as directory:
         path = Path(directory) / "offline capture.pcap"
@@ -163,6 +172,23 @@ class CaptureTests(unittest.TestCase):
     def test_marks_short_vlan_tags(self):
         result = inspect(header() + record(ethernet(bytes(3), 0x8100)))
         self.assertIn("truncated VLAN tag", result.stdout)
+
+
+    def test_describes_ipv4_addresses_and_fragments(self):
+        result = inspect(header() + record(ethernet(ipv4(fragments=1))))
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("IPv4 192.0.2.1 -> 198.51.100.2", result.stdout)
+        self.assertIn("fragment", result.stdout)
+
+    def test_explains_invalid_and_short_ipv4_headers(self):
+        for packet, label in ((bytes(19), "truncated IPv4 header"),
+                              (ipv4(total=19), "invalid IPv4 header"),
+                              (ipv4(options=bytes(4))[:-1], "truncated IPv4 options"),
+                              (ipv4(total=24), "truncated IPv4 packet")):
+            with self.subTest(label=label):
+                result = inspect(header() + record(ethernet(packet)))
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertIn(label, result.stdout)
 
 
 if __name__ == "__main__":

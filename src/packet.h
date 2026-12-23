@@ -1,6 +1,7 @@
 #ifndef WIRETAP_PACKET_H
 #define WIRETAP_PACKET_H
 
+#include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
 #include <stdio.h>
@@ -12,6 +13,12 @@ typedef struct {
     uint16_t ether_type;
     unsigned vlan_count;
     uint16_t vlan_ids[2];
+    unsigned family;
+    const uint8_t *source_ip;
+    const uint8_t *destination_ip;
+    uint8_t ip_protocol;
+    bool fragmented;
+    bool later_fragment;
 } Packet;
 
 Packet packet_decode(const uint8_t *data, size_t length, uint32_t linktype);
