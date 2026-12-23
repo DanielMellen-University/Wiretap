@@ -35,7 +35,8 @@ class PickerSmoke(unittest.TestCase):
                 transcript.extend(chunk)
 
         try:
-            process = subprocess.Popen([EXE], stdin=slave, stdout=slave, stderr=slave)
+            process = subprocess.Popen([EXE], stdin=slave, stdout=slave, stderr=slave,
+                                       env={**os.environ, "TERM": "xterm"})
             os.close(slave)
             slave = None
             expect(b"> ")

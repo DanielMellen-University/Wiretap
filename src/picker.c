@@ -1,6 +1,8 @@
 #include "picker.h"
 #include "live.h"
 #include "view.h"
+#include "filter_edit.h"
+#include "live_rows.h"
 
 #include <inttypes.h>
 
@@ -65,43 +67,116 @@ int picker_preview(void)
 
 typedef struct {
     Terminal *terminal;
-    ViewStream view;
+    const InterfaceList *interfaces;
+    const Interface *selection;
+    FilterEditor editor;
+    LiveRows rows;
+    uint64_t last_draw;
+    uint64_t observed;
+    uint64_t paused_count;
+    bool paused;
+    bool stopped;
+    bool dirty;
 } ActiveView;
+
+static bool live_draw(ActiveView *active)
+{
+    unsigned height;
+    unsigned width;
+    size_t matched;
+    if (!terminal_screen_clear(active->terminal)) {
+        active->stopped = true;
+        return false;
+    }
+    terminal_screen_size(&height, &width);
+    fputs("Local view: ", stdout);
+    interface_print(stdout, active->selection,
+                    (size_t)(active->selection - active->interfaces->entries) + 1);
+    puts("\n/ Filter   Esc Clear   Space Pause   Q Quit");
+    puts(active->paused ? "Paused: new packets are not kept." : "Live: up to 3 seconds or 128 reads, headers only.");
+    filter_edit_print(stdout, &active->editor);
+    view_heading(stdout);
+    matched = live_rows_render(stdout, &active->rows, &active->editor.active,
+                               live_rows_view_limit(height, width));
+    printf("Matched %zu of %zu recent rows.\n", matched, active->rows.count);
+    active->last_draw = terminal_now_ms();
+    active->dirty = false;
+    if (fflush(stdout) != 0) {
+        active->stopped = true;
+    }
+    return !active->stopped;
+}
+
+static bool live_input(ActiveView *active, unsigned timeout)
+{
+    TerminalKey key = terminal_poll(active->terminal, timeout);
+    bool changed;
+    if (key == KEY_QUIT || ferror(stdout)) {
+        active->stopped = true;
+        return false;
+    }
+    changed = filter_edit_key(&active->editor, key, active->terminal->keys.character);
+    active->terminal->keys.editing = active->editor.open;
+    if (key == KEY_SPACE) {
+        active->paused = !active->paused;
+        changed = true;
+    }
+    if (changed || (active->dirty && terminal_now_ms() - active->last_draw >= 50u)) {
+        return live_draw(active);
+    }
+    return true;
+}
 
 static bool live_key_input(void *context)
 {
-    ActiveView *active = context;
-    return view_stream_key(&active->view, terminal_poll(active->terminal, 0));
+    return live_input(context, 0);
 }
 
 static void live_print_row(void *context, uint64_t millis, const Packet *packet,
                            uint32_t captured, uint32_t original)
 {
     ActiveView *active = context;
-    view_stream_row(&active->view, millis, packet, captured, original);
+    if (active->stopped) {
+        return;
+    }
+    ++active->observed;
+    if (active->paused) {
+        ++active->paused_count;
+    } else {
+        live_rows_push(&active->rows, packet, millis, captured, original);
+        active->dirty = true;
+        if (terminal_now_ms() - active->last_draw >= 50u) {
+            (void)live_draw(active);
+        }
+    }
 }
 
 static int run_live(Terminal *terminal, const InterfaceList *list, const Interface *selection)
 {
-    ActiveView active = {terminal, {stdout, 0, 0, false, false, true}};
+    ActiveView active = {0};
     const LiveHooks hooks = {&active, live_key_input, live_print_row};
     const char *error;
-    fputs("Local view: ", stdout);
-    interface_print(stdout, selection, (size_t)(selection - list->entries) + 1);
-    puts("\nSpace pauses the view; Q stops. Up to 3 seconds or 128 reads. Metadata only.");
-    view_heading(stdout);
-    if (fflush(stdout) != 0) {
+    active.terminal = terminal;
+    active.interfaces = list;
+    active.selection = selection;
+    if (!terminal_screen_start(terminal)) {
+        fputs("Wiretap: live filtering needs a terminal that supports screen updates. Try Windows Terminal or --view-recorded.\n",
+              stderr);
         return 1;
     }
-    /* No frame list: live view does not retain a copy of either rows or packets. */
+    if (!live_draw(&active)) {
+        terminal_screen_stop(terminal);
+        return 1;
+    }
     error = live_platform_capture_to(selection->selector, NULL, &hooks);
+    terminal_screen_stop(terminal);
     if (error != NULL) {
         fprintf(stderr, "Wiretap: %s\n", error);
         return 1;
     }
-    printf("Capture ended. Rows shown: %" PRIu64 ".", active.view.shown);
-    if (active.view.hidden != 0) {
-        printf(" Skipped while paused: %" PRIu64 ".", active.view.hidden);
+    printf("Capture ended. Observed %" PRIu64 " packet headers.", active.observed);
+    if (active.paused_count != 0) {
+        printf(" Skipped while paused: %" PRIu64 ".", active.paused_count);
     }
     putchar('\n');
     return 0;
