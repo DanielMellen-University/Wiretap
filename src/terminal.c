@@ -5,6 +5,9 @@ TerminalKey terminal_feed(TerminalKeys *keys, unsigned char byte)
 {
     unsigned previous = keys->escape;
     keys->escape = 0;
+    if (byte == 3u || byte == 4u) {
+        return KEY_QUIT;
+    }
     if (byte == 27u) {
         keys->escape = 1;
         return KEY_NONE;
@@ -35,6 +38,15 @@ TerminalKey terminal_feed(TerminalKeys *keys, unsigned char byte)
         }
         return KEY_NONE; /* Ignore modified or unknown escape sequences. */
     }
+    if (keys->editing) {
+        if (byte == 8u || byte == 127u) {
+            return KEY_BACKSPACE;
+        }
+        if (byte >= 32u && byte <= 126u) {
+            keys->character = byte;
+            return KEY_TEXT;
+        }
+    }
     switch (byte) {
     case '\n':
     case '\r': return KEY_ENTER;
@@ -42,8 +54,6 @@ TerminalKey terminal_feed(TerminalKeys *keys, unsigned char byte)
     case '/': return KEY_FILTER;
     case 'y':
     case 'Y': return KEY_YES;
-    case 3:
-    case 4:
     case 'n':
     case 'N':
     case 'q':

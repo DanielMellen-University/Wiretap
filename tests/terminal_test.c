@@ -36,5 +36,15 @@ int main(void)
     CHECK(terminal_expire_escape(&keys) == KEY_NONE);
     CHECK(terminal_feed(&keys, 27) == KEY_NONE);
     CHECK(terminal_feed(&keys, 'x') == KEY_ESCAPE);
+    keys.editing = true;
+    CHECK(terminal_feed(&keys, ' ') == KEY_TEXT && keys.character == ' ');
+    CHECK(terminal_feed(&keys, 'q') == KEY_TEXT && keys.character == 'q');
+    CHECK(terminal_feed(&keys, 'y') == KEY_TEXT && keys.character == 'y');
+    CHECK(terminal_feed(&keys, '/') == KEY_TEXT && keys.character == '/');
+    CHECK(terminal_feed(&keys, 127) == KEY_BACKSPACE);
+    CHECK(terminal_feed(&keys, 8) == KEY_BACKSPACE);
+    CHECK(terminal_feed(&keys, 3) == KEY_QUIT);
+    CHECK(terminal_feed(&keys, 0x90u) == KEY_NONE);
+    CHECK(terminal_feed(&keys, '\r') == KEY_ENTER);
     return 0;
 }

@@ -9,11 +9,13 @@
 #endif
 
 typedef enum {
-    KEY_NONE, KEY_UP, KEY_DOWN, KEY_ENTER, KEY_SPACE, KEY_YES, KEY_QUIT, KEY_FILTER, KEY_ESCAPE
+    KEY_NONE, KEY_UP, KEY_DOWN, KEY_ENTER, KEY_SPACE, KEY_YES, KEY_QUIT, KEY_FILTER, KEY_ESCAPE, KEY_BACKSPACE, KEY_TEXT
 } TerminalKey;
 
 typedef struct {
     unsigned escape;
+    bool editing;
+    unsigned char character;
 } TerminalKeys;
 
 typedef struct {
