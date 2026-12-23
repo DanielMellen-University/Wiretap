@@ -1,0 +1,27 @@
+#ifndef WIRETAP_INTERFACES_H
+#define WIRETAP_INTERFACES_H
+
+#include <stdbool.h>
+#include <stddef.h>
+#include <stdio.h>
+
+#define INTERFACE_LIMIT 64u
+#define INTERFACE_TEXT 96u
+
+typedef struct {
+    char selector[INTERFACE_TEXT];
+    char name[INTERFACE_TEXT];
+    const char *kind;
+    bool capturable;
+} Interface;
+
+typedef struct {
+    Interface entries[INTERFACE_LIMIT];
+    size_t count;
+    bool truncated;
+} InterfaceList;
+
+const char *interfaces_read(InterfaceList *list);
+void interfaces_print(FILE *out, const InterfaceList *list);
+
+#endif
