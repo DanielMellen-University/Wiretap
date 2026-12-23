@@ -13,7 +13,7 @@ EXE = str(Path(sys.argv.pop(1)).resolve())
 
 
 class PickerSmoke(unittest.TestCase):
-    def exercise(self, final_key):
+    def exercise(self, final_key, term="xterm"):
         master, slave = pty.openpty()
         process = None
         transcript = bytearray()
@@ -35,7 +35,8 @@ class PickerSmoke(unittest.TestCase):
                 transcript.extend(chunk)
 
         try:
-            process = subprocess.Popen([EXE], stdin=slave, stdout=slave, stderr=slave)
+            process = subprocess.Popen([EXE], stdin=slave, stdout=slave, stderr=slave,
+                                       env={**os.environ, "TERM": term})
             os.close(slave)
             slave = None
             expect(b"> ")
@@ -52,10 +53,16 @@ class PickerSmoke(unittest.TestCase):
                 expect(b"Cancelled. No capture started.")
                 self.assertEqual(process.wait(timeout=5), 0)
                 self.assertNotIn(b"Fixture build cannot open live capture", transcript)
+            elif term == "dumb":
+                expect(b"the live filter needs a terminal that supports screen updates")
+                self.assertEqual(process.wait(timeout=5), 1)
+                self.assertNotIn(b"Fixture build cannot open live capture", transcript)
+                self.assertNotIn(b"\x1b[?1049h", transcript)
             else:
                 expect(b"Fixture build cannot open live capture")
                 self.assertEqual(process.wait(timeout=5), 1)
                 self.assertIn(b"Time (s) | From | To | Protocol | Length | Summary", transcript)
+                self.assertIn(b"\x1b[?1049l", transcript)
         finally:
             if process is not None and process.poll() is None:
                 process.kill()
@@ -69,6 +76,10 @@ class PickerSmoke(unittest.TestCase):
 
     def test_consent_reaches_only_the_fixture_capture_backend(self):
         self.exercise(b"y")
+
+
+    def test_unsupported_screen_fails_before_fixture_capture(self):
+        self.exercise(b"y", term="dumb")
 
 
 if __name__ == "__main__":

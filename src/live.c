@@ -37,13 +37,18 @@ void live_observe(FrameList *list, const uint8_t *bytes, uint32_t captured,
 }
 
 #if defined(WIRETAP_TEST_ONLY) || (!defined(__linux__) && !defined(_WIN32))
+#if defined(WIRETAP_FILTER_UI_FIXTURE)
+const char *filter_fixture_capture(const LiveHooks *hooks);
+#endif
 const char *live_platform_capture_to(const char *selector, FrameList *list,
                                      const LiveHooks *hooks)
 {
     (void)selector;
     (void)list;
     (void)hooks;
-#if defined(WIRETAP_TEST_ONLY)
+#if defined(WIRETAP_FILTER_UI_FIXTURE)
+    return filter_fixture_capture(hooks);
+#elif defined(WIRETAP_TEST_ONLY)
     return "Fixture build cannot open live capture.";
 #else
     return "Local capture is available on Linux and Windows only; try an offline PCAP.";
