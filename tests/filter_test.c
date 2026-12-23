@@ -44,5 +44,20 @@ int main(void)
         CHECK(filter_matches(&filter, &packet));
         CHECK(filter_parse(&filter, "::1::2") != NULL);
     }
+    CHECK(filter_parse(&filter, "udp 2001:db8::1 port 443") == NULL);
+    CHECK(!filter_matches(&filter, &packet));
+    packet.has_ports = true;
+    packet.source_port = 443;
+    packet.destination_port = 65535;
+    CHECK(filter_matches(&filter, &packet));
+    CHECK(filter_parse(&filter, "port 65535") == NULL && filter_matches(&filter, &packet));
+    CHECK(filter_parse(&filter, "port") != NULL);
+    CHECK(filter_parse(&filter, "port +443") != NULL);
+    CHECK(filter_parse(&filter, "port 65536") != NULL);
+    CHECK(filter_parse(&filter, "port 0165535") != NULL);
+    CHECK(filter_matches(&filter, &packet));
+    CHECK(filter_parse(&filter, "port 0") == NULL && !filter_matches(&filter, &packet));
+    packet.source_port = 0;
+    CHECK(filter_matches(&filter, &packet));
     return 0;
 }

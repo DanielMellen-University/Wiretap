@@ -31,6 +31,26 @@ static bool next_word(const char **text, char word[FILTER_TEXT_LIMIT + 1])
     return used != 0;
 }
 
+static bool read_port(const char *word, uint16_t *port)
+{
+    uint32_t number = 0;
+    size_t digits = 0;
+    for (; *word != '\0'; ++word) {
+        if (*word < '0' || *word > '9' || ++digits > 5u) {
+            return false;
+        }
+        number = number * 10u + (uint32_t)(*word - '0');
+        if (number > 65535u) {
+            return false;
+        }
+    }
+    if (digits == 0) {
+        return false;
+    }
+    *port = (uint16_t)number;
+    return true;
+}
+
 const char *filter_parse(PacketFilter *filter, const char *text)
 {
     PacketFilter candidate = {0};
@@ -47,6 +67,11 @@ const char *filter_parse(PacketFilter *filter, const char *text)
             term.kind = FILTER_TCP;
         } else if (strcmp(word, "udp") == 0) {
             term.kind = FILTER_UDP;
+        } else if (strcmp(word, "port") == 0) {
+            if (!next_word(&text, word) || !read_port(word, &term.port)) {
+                return "A port needs a number from 0 to 65535.";
+            }
+            term.kind = FILTER_PORT;
         } else if (PARSE_ADDRESS(AF_INET, word, term.address) == 1) {
             term.kind = FILTER_IPV4_ADDRESS;
         } else if (PARSE_ADDRESS(AF_INET6, word, term.address) == 1) {
@@ -64,7 +89,12 @@ bool filter_matches(const PacketFilter *filter, const Packet *packet)
 {
     for (size_t i = 0; i < filter->count; ++i) {
         const FilterTerm *term = &filter->terms[i];
-        if (term->kind == FILTER_IPV4_ADDRESS || term->kind == FILTER_IPV6_ADDRESS) {
+        if (term->kind == FILTER_PORT) {
+            if (!packet->has_ports ||
+                (packet->source_port != term->port && packet->destination_port != term->port)) {
+                return false;
+            }
+        } else if (term->kind == FILTER_IPV4_ADDRESS || term->kind == FILTER_IPV6_ADDRESS) {
             unsigned family = term->kind == FILTER_IPV4_ADDRESS ? 4u : 6u;
             size_t width = family == 4 ? 4u : 16u;
             if (packet->family != family ||
