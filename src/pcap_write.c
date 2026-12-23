@@ -8,9 +8,25 @@ static void little32(uint8_t bytes[4], uint32_t value)
     bytes[3] = (uint8_t)(value >> 24);
 }
 
+bool pcap_can_export(const Capture *source)
+{
+    uint32_t linktype = source->linktype & UINT32_C(0xffff);
+    if (source->snaplen == 0 || (source->linktype & UINT32_C(0x0bff0000)) != 0) {
+        return false; /* PCAP 2.4: reserved fields and R are zero. */
+    }
+    if ((source->linktype & UINT32_C(0xf0000000)) != 0 &&
+        (source->linktype & UINT32_C(0x04000000)) == 0) {
+        return false; /* FCS length is defined only when P is set. */
+    }
+    return linktype == 1u || linktype == 101u || linktype == 228u || linktype == 229u;
+}
+
 bool pcap_write_header(FILE *file, const Capture *source)
 {
     uint8_t bytes[24] = {0};
+    if (!pcap_can_export(source)) {
+        return false;
+    }
     little32(bytes, source->nanoseconds ? UINT32_C(0xa1b23c4d) : UINT32_C(0xa1b2c3d4));
     bytes[4] = 2;
     bytes[6] = 4;

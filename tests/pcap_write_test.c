@@ -60,6 +60,26 @@ static void expect_record(void)
     close_fixture(file);
 }
 
+static void reject_unexportable(void)
+{
+    static const uint32_t invalid[] = {
+        0u, 12u, 147u, UINT32_C(0x00010001), UINT32_C(0x08000001), UINT32_C(0x20000001)
+    };
+    Capture source = {0};
+    FILE *file = open_fixture();
+    source.snaplen = 128;
+    for (size_t i = 0; i < sizeof invalid / sizeof invalid[0]; ++i) {
+        source.linktype = invalid[i];
+        check(!pcap_can_export(&source));
+        check(!pcap_write_header(file, &source));
+    }
+    source.linktype = 1;
+    source.snaplen = 0;
+    check(!pcap_write_header(file, &source));
+    check(ftell(file) == 0);
+    close_fixture(file);
+}
+
 int main(void)
 {
     static const uint8_t ethernet[24] = {
@@ -73,5 +93,6 @@ int main(void)
     expect_header(false, 65535u, UINT32_C(0x24000001), ethernet);
     expect_header(true, UINT32_C(0x20100), 101u, raw);
     expect_record();
+    reject_unexportable();
     return 0;
 }

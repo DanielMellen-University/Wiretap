@@ -3,6 +3,9 @@
 
 #include "capture.h"
 
+/* Export only the standardized framings Wiretap can reopen and decode. */
+bool pcap_can_export(const Capture *source);
+
 /* Serialize a canonical little-endian classic PCAP global header. */
 bool pcap_write_header(FILE *file, const Capture *source);
 
