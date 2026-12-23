@@ -75,6 +75,8 @@ typedef struct {
     LiveRows rows;
     Bandwidth bandwidth;
     bool bandwidth_available;
+    bool bandwidth_visible;
+    BandwidthOrder bandwidth_order;
     uint64_t last_draw;
     uint64_t observed;
     uint64_t paused_count;
@@ -97,20 +99,32 @@ static bool live_draw(ActiveView *active)
     fputs("Local view: ", stdout);
     interface_print(stdout, active->selection,
                     (size_t)(active->selection - active->interfaces->entries) + 1);
-    puts("\n/ Filter   Esc Clear   Space Pause   Q Quit");
+    puts("\n/ Filter   B Bandwidth   S Sort   Esc Back/Clear   Space Pause   Q Quit");
     if (active->reviewing) {
         puts("Capture stopped. Review recent headers for up to 15 seconds.");
     } else {
         puts(active->paused ? "Paused: new packets are not kept." : "Live: up to 3 seconds or 128 reads, headers only.");
     }
-    filter_edit_print(stdout, &active->editor);
-    view_heading(stdout);
-    matched = live_rows_render(stdout, &active->rows, &active->editor.active,
-                               live_rows_view_limit(height, width));
-    if (matched == 0 && active->rows.count != 0) {
-        puts("No recent packets match the active filter.");
+    if (active->bandwidth_visible) {
+        if (active->bandwidth_available) {
+            size_t budget = height > 11u ? (height - 11u) / (width >= 96u ? 2u : 3u) : 1u;
+            printf("Bandwidth totals | %zu eligible of %zu kept headers | IP addresses only.\n",
+                   active->bandwidth.eligible, active->bandwidth.observed);
+            puts("Includes kept packets regardless of the row filter; total bytes, not a rate.");
+            bandwidth_render(stdout, &active->bandwidth, active->bandwidth_order, budget != 0 ? budget : 1u);
+        } else {
+            puts("Bandwidth unavailable: selected local address scope or memory unavailable.");
+        }
+    } else {
+        filter_edit_print(stdout, &active->editor);
+        view_heading(stdout);
+        matched = live_rows_render(stdout, &active->rows, &active->editor.active,
+                                   live_rows_view_limit(height, width));
+        if (matched == 0 && active->rows.count != 0) {
+            puts("No recent packets match the active filter.");
+        }
+        printf("Matched %zu of %zu recent rows.\n", matched, active->rows.count);
     }
-    printf("Matched %zu of %zu recent rows.\n", matched, active->rows.count);
     active->last_draw = terminal_now_ms();
     active->dirty = false;
     if (fflush(stdout) != 0) {
@@ -127,8 +141,23 @@ static bool live_input(ActiveView *active, unsigned timeout)
         active->stopped = true;
         return false;
     }
-    changed = filter_edit_key(&active->editor, key, active->terminal->keys.character);
-    active->terminal->keys.editing = active->editor.open;
+    changed = false;
+    if (key == KEY_BANDWIDTH || (key == KEY_ESCAPE && active->bandwidth_visible)) {
+        active->bandwidth_visible = !active->bandwidth_visible;
+        changed = true;
+    } else if (key == KEY_SORT_ORDER && active->bandwidth_visible) {
+        active->bandwidth_order = active->bandwidth_order == BANDWIDTH_BYTES ? BANDWIDTH_PACKETS : BANDWIDTH_BYTES;
+        changed = true;
+    } else {
+        if (key == KEY_FILTER && active->bandwidth_visible) {
+            active->bandwidth_visible = false;
+            changed = true;
+        }
+        if (filter_edit_key(&active->editor, key, active->terminal->keys.character)) {
+            changed = true;
+        }
+        active->terminal->keys.editing = active->editor.open;
+    }
     if (key == KEY_SPACE && !active->reviewing) {
         active->paused = !active->paused;
         changed = true;
