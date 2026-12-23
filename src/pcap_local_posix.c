@@ -141,6 +141,10 @@ const char *pcap_stage_open(PcapStage *output, const char *name)
     if (stage->parent < 0) {
         return stage_error(output, "Cannot open the destination directory without following links.");
     }
+    if (fstat(stage->parent, &info) != 0 || info.st_uid != geteuid() ||
+        (info.st_mode & (S_IWGRP | S_IWOTH)) != 0) {
+        return stage_error(output, "Choose a destination directory you own that other accounts cannot write.");
+    }
     if (fstatat(stage->parent, last_name(&stage->path), &info, AT_SYMLINK_NOFOLLOW) == 0) {
         return stage_error(output, "PCAP destination already exists; nothing was overwritten.");
     }

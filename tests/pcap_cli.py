@@ -243,6 +243,17 @@ class PcapCli(unittest.TestCase):
         self.assertFalse(self.dest.exists())
         self.assert_no_stage()
 
+    @unittest.skipUnless(os.name == "posix", "POSIX directory permission bits")
+    def test_will_not_stage_packet_bytes_in_a_shared_writable_directory(self):
+        self.source.write_bytes(header())
+        shared = self.root / "shared"
+        shared.mkdir()
+        shared.chmod(0o777)
+        result = run("save", "--authorized", self.source, shared / self.dest.name)
+        self.assertEqual(result.returncode, 1, result.stderr)
+        self.assertIn("other accounts cannot write", result.stderr)
+        self.assertEqual(list(shared.iterdir()), [])
+
     def test_will_not_replace_a_file_or_the_input(self):
         self.source.write_bytes(header())
         self.dest.write_bytes(b"existing fixture")

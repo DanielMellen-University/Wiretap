@@ -105,7 +105,12 @@ bool pcap_path_parse(PcapPath *path, const char *argument, bool windows)
 
 bool pcap_path_export_name(const PcapPath *path)
 {
-    const char *leaf = path->names + path->offsets[path->count - 1];
-    size_t n = strlen(leaf);
+    const char *leaf;
+    size_t n;
+    if (path->count == 0) {
+        return false;
+    }
+    leaf = path->names + path->offsets[path->count - 1];
+    n = strlen(leaf);
     return n > 5 && equal_upper(leaf + n - 5, ".PCAP", 5);
 }
