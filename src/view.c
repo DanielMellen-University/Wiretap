@@ -64,11 +64,46 @@ void view_row(FILE *out, uint64_t millis, const Packet *packet,
     fputc('\n', out);
 }
 
+bool view_stream_key(ViewStream *stream, TerminalKey key)
+{
+    if (key == KEY_QUIT || ferror(stream->output)) {
+        stream->stopped = true;
+    }
+    if (!stream->stopped && key == KEY_SPACE) {
+        stream->paused = !stream->paused;
+        fputs(stream->paused ? "[Paused] Space resumes; Q stops.\n" : "[Resumed]\n",
+              stream->output);
+        if (fflush(stream->output) != 0) {
+            stream->stopped = true;
+        }
+    }
+    return !stream->stopped;
+}
+
+void view_stream_row(void *state, uint64_t millis, const Packet *packet,
+                     uint32_t captured, uint32_t original)
+{
+    ViewStream *stream = state;
+    if (stream->stopped) {
+        return;
+    }
+    if (stream->paused) {
+        ++stream->hidden;
+        return;
+    }
+    view_row(stream->output, millis, packet, captured, original);
+    ++stream->shown;
+    if (stream->interactive && fflush(stream->output) != 0) {
+        stream->stopped = true;
+    }
+}
+
 int view_recorded(const char *path)
 {
     Capture capture;
     Record record;
     CaptureNext next;
+    ViewStream stream = {stdout, 0, 0, false, false, false};
     const char *error = capture_open(&capture, path);
     if (error != NULL) {
         fprintf(stderr, "Wiretap: %s\n", error);
@@ -79,7 +114,7 @@ int view_recorded(const char *path)
         Packet packet = packet_decode(record.data, record.captured, capture.linktype);
         uint64_t millis = (uint64_t)record.seconds * 1000u +
             record.fraction / (capture.nanoseconds ? 1000000u : 1000u);
-        view_row(stdout, millis, &packet, record.captured, record.original);
+        view_stream_row(&stream, millis, &packet, record.captured, record.original);
     }
     capture_close(&capture);
     if (next == CAPTURE_NEXT_ERROR) {
