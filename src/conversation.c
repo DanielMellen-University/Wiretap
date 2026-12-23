@@ -1,0 +1,41 @@
+#include "conversation.h"
+
+#include <string.h>
+
+static int endpoint_order(const ConversationEndpoint *a, const ConversationEndpoint *b)
+{
+    int addresses = memcmp(a->address, b->address, sizeof a->address);
+    if (addresses != 0) {
+        return addresses;
+    }
+    return (a->port > b->port) - (a->port < b->port);
+}
+
+bool conversation_key(const Packet *packet, ConversationKey *key, bool *from_a)
+{
+    ConversationEndpoint source = {{0}, 0};
+    ConversationEndpoint destination = {{0}, 0};
+    size_t address_size;
+    if ((packet->family != 4 && packet->family != 6) || packet->source_ip == NULL ||
+        packet->destination_ip == NULL || packet->note != NULL || packet->fragmented ||
+        !packet->has_ports || (packet->ip_protocol != 6 && packet->ip_protocol != 17)) {
+        return false;
+    }
+    address_size = packet->family == 4 ? 4u : 16u;
+    memcpy(source.address, packet->source_ip, address_size);
+    memcpy(destination.address, packet->destination_ip, address_size);
+    source.port = packet->source_port;
+    destination.port = packet->destination_port;
+    *from_a = endpoint_order(&source, &destination) <= 0;
+    key->a = *from_a ? source : destination;
+    key->b = *from_a ? destination : source;
+    key->family = packet->family;
+    key->protocol = packet->ip_protocol;
+    return true;
+}
+
+bool conversation_equal(const ConversationKey *a, const ConversationKey *b)
+{
+    return a->family == b->family && a->protocol == b->protocol &&
+        endpoint_order(&a->a, &b->a) == 0 && endpoint_order(&a->b, &b->b) == 0;
+}
