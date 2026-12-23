@@ -3,6 +3,8 @@
 #include "view.h"
 #include "filter_edit.h"
 #include "live_rows.h"
+#include "bandwidth_scope.h"
+#include "bandwidth_view.h"
 
 #include <inttypes.h>
 
@@ -71,6 +73,8 @@ typedef struct {
     const Interface *selection;
     FilterEditor editor;
     LiveRows rows;
+    Bandwidth bandwidth;
+    bool bandwidth_available;
     uint64_t last_draw;
     uint64_t observed;
     uint64_t paused_count;
@@ -152,6 +156,9 @@ static void live_print_row(void *context, uint64_t millis, const Packet *packet,
         ++active->paused_count;
     } else {
         live_rows_push(&active->rows, packet, millis, captured, original);
+        if (active->bandwidth_available) {
+            (void)bandwidth_observe(&active->bandwidth, packet, original);
+        }
         active->dirty = true;
         if (terminal_now_ms() - active->last_draw >= 50u) {
             (void)live_draw(active);
@@ -163,6 +170,7 @@ static int run_live(Terminal *terminal, const InterfaceList *list, const Interfa
 {
     ActiveView active = {0};
     const LiveHooks hooks = {&active, live_key_input, live_print_row};
+    BandwidthLocals locals;
     const char *error;
     active.terminal = terminal;
     active.interfaces = list;
@@ -172,7 +180,10 @@ static int run_live(Terminal *terminal, const InterfaceList *list, const Interfa
               "Try a regular terminal window or --view-recorded for a saved capture.\n", stderr);
         return 1;
     }
+    active.bandwidth_available = bandwidth_interface_locals(&locals, selection->selector) &&
+        bandwidth_open(&active.bandwidth, LIVE_READ_LIMIT, &locals);
     if (!live_draw(&active)) {
+        bandwidth_close(&active.bandwidth);
         terminal_screen_stop(terminal);
         return 1;
     }
@@ -193,6 +204,7 @@ static int run_live(Terminal *terminal, const InterfaceList *list, const Interfa
             }
         }
     }
+    bandwidth_close(&active.bandwidth);
     terminal_screen_stop(terminal);
     if (error != NULL) {
         fprintf(stderr, "Wiretap: %s\n", error);
