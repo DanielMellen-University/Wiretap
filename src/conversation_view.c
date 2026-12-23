@@ -90,9 +90,9 @@ static bool draw_records(const Terminal *terminal, const ConversationFile *index
     return fflush(stdout) == 0;
 }
 
-static bool draw_group(const Terminal *terminal, const ConversationFile *index,
+static bool draw_group(const Terminal *terminal, ConversationFile *index,
                        const ConversationEvent **matches, size_t count, size_t cursor,
-                       const char *path, bool show_text)
+                       bool show_text)
 {
     unsigned rows, columns;
     size_t width, first, page_count;
@@ -106,7 +106,7 @@ static bool draw_group(const Terminal *terminal, const ConversationFile *index,
     first = page_start(cursor, width);
     page_count = count - first < width ? count - first : width;
     if (show_text) {
-        have_previews = conversation_read_previews(path, index, matches + first, page_count, previews);
+        have_previews = conversation_read_previews(index, matches + first, page_count, previews);
     }
     if (!terminal_screen_clear(terminal)) {
         return false;
@@ -172,7 +172,7 @@ int conversation_view_select(const char *path)
         conversation_close(&index);
         return 2;
     }
-    while (group_count != 0 ? draw_group(&terminal, &index, matches, group_count, group_cursor, path, show_text) :
+    while (group_count != 0 ? draw_group(&terminal, &index, matches, group_count, group_cursor, show_text) :
            draw_records(&terminal, &index, cursor)) {
         TerminalKey key;
         do {

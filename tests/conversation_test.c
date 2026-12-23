@@ -112,7 +112,9 @@ int main(void)
     }
     {
         ConversationEvent events[3] = {event, event, event};
-        ConversationFile index = {events, 3, 7, false, true};
+        ConversationFile index = {0};
+        index.events = events;
+        index.count = 3;
         events[0].ordinal = 1;
         events[1].ordinal = 4;
         events[2].ordinal = 7;

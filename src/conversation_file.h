@@ -1,6 +1,7 @@
 #ifndef WIRETAP_CONVERSATION_FILE_H
 #define WIRETAP_CONVERSATION_FILE_H
 
+#include "capture.h"
 #include "conversation.h"
 #include "conversation_text.h"
 
@@ -14,12 +15,16 @@ typedef struct {
     uint32_t scanned;
     bool limited;
     bool nanoseconds;
+    bool little_endian;
+    uint32_t linktype;
+    uint32_t snaplen;
+    Capture capture;
 } ConversationFile;
 
 /* A bounded prefix of a saved PCAP. No application bytes are retained here. */
 const char *conversation_load(const char *path, ConversationFile *index);
 const ConversationEvent *conversation_record(const ConversationFile *index, uint32_t ordinal);
-bool conversation_read_previews(const char *path, const ConversationFile *index,
+bool conversation_read_previews(ConversationFile *index,
                                 const ConversationEvent *const *events, size_t count,
                                 ConversationText *previews);
 void conversation_close(ConversationFile *index);

@@ -48,6 +48,10 @@ def main(binary):
             first = wait_for(master, b"Following conversation | 3 packets", b"#2")
             assert first.index(b"#3") < first.index(b"#1") < first.index(b"#2")
             assert b"target hidden" not in first
+            # Replace the path after indexing: the already-open file is the only
+            # source the in-progress review may use for its preview.
+            path.rename(path.with_suffix(".original"))
+            path.write_bytes(b"replacement file")
             os.write(master, b" ")
             visible = wait_for(master, b"GET [target hidden] HTTP/1.1", b"HTTP/1.1 200 [reason hidden]",
                                b"[Non-text or unrecognized payload hidden]")
