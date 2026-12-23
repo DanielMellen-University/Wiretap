@@ -277,6 +277,20 @@ class PcapCli(unittest.TestCase):
                         self.assertNotIn("synthetic fixture", reopened.stdout)
                         self.dest.unlink()
 
+    def test_an_export_remains_usable_in_the_existing_follow_and_bandwidth_views(self):
+        body = ethernet(ipv4(tcp(destination=443), protocol=6))
+        self.source.write_bytes(header() + record(body))
+        result = self.save()
+        self.assertEqual(result.returncode, 0, result.stderr)
+        for args in (("--follow-record", "1"), ("--bandwidth",)):
+            with self.subTest(args=args):
+                baseline = run(*args, self.source)
+                reopened = run(*args, self.dest)
+                self.assertEqual(baseline.returncode, 0, baseline.stderr)
+                self.assertEqual(reopened.returncode, 0, reopened.stderr)
+                self.assertEqual(baseline.stdout, reopened.stdout)
+                self.assertIn("192.0.2.1", reopened.stdout)
+
     def test_will_not_replace_a_file_or_the_input(self):
         self.source.write_bytes(header())
         self.dest.write_bytes(b"existing fixture")
