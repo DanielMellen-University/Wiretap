@@ -1,4 +1,5 @@
 #include "app_summary.h"
+#include "app_tls.h"
 
 #include <string.h>
 
@@ -254,7 +255,8 @@ bool app_print_summary(FILE *out, const Packet *packet)
     }
     if (packet->ip_protocol == 6) {
         size_t line = http_line_length(data, length);
-        return http_response(out, data, line) || http_request(out, data, line);
+        return http_response(out, data, line) || http_request(out, data, line) ||
+            tls_print_summary(out, data, length);
     }
     return false;
 }

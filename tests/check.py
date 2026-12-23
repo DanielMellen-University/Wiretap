@@ -79,6 +79,20 @@ def dns_resource(name, data, kind=1, record_class=1):
     return name + struct.pack("!HHIH", kind, record_class, 60, len(data)) + data
 
 
+def tls_extension(kind, content):
+    return struct.pack("!HH", kind, len(content)) + content
+
+
+def tls_hello(extensions=None, session=b"", suites=b"\x13\x01", compression=b"\0"):
+    body = (b"\x03\x03" + bytes(32) + bytes([len(session)]) + session
+            + struct.pack("!H", len(suites)) + suites
+            + bytes([len(compression)]) + compression)
+    if extensions is not None:
+        body += struct.pack("!H", len(extensions)) + extensions
+    handshake = b"\x01" + len(body).to_bytes(3, "big") + body
+    return b"\x16\x03\x01" + struct.pack("!H", len(handshake)) + handshake
+
+
 def inspect(data, *args):
     with tempfile.TemporaryDirectory() as directory:
         path = Path(directory) / "offline capture.pcap"
@@ -324,6 +338,19 @@ class RecordedViewTests(unittest.TestCase):
                               (499, "the server reported a request problem"),
                               (599, "the server reported a problem")):
             self.assertIn(f"status {code} ({meaning}).", result.stdout)
+
+    def test_saved_tls_requires_complete_clienthello_vectors(self):
+        valid = tls_hello(tls_extension(43, b"\x02\x03\x04"))
+        wrong_handshake = valid[:5] + b"\x02" + valid[6:]
+        malformed_extension = tls_hello(b"\0\x2b\0\x04\x02")
+        candidates = (valid, valid[:-1], wrong_handshake, malformed_extension,
+                      tls_hello(suites=b"\x13"), tls_hello(compression=b""))
+        packets = [ethernet(ipv4(tcp(flags=0x18, payload=data), protocol=6)) for data in candidates]
+        result = inspect(header() + b"".join(map(record, packets)), "--view-recorded")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        rows = result.stdout.splitlines()[1:]
+        self.assertIn("The sender requested a secure connection (TLS ClientHello).", rows[0])
+        self.assertTrue(all("TCP connection" in row for row in rows[1:]))
 
     def test_nanos_and_missing_endpoints(self):
         result = inspect(header(nano=True, linktype=12345) +
