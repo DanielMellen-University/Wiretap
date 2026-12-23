@@ -1,7 +1,7 @@
 #include "summary.h"
 #include <inttypes.h>
 
-static SummaryKind classify(const Packet *packet)
+SummaryKind summary_classify(const Packet *packet)
 {
     if (packet->transport_name != NULL) {
         if (packet->ip_protocol == 6) {
@@ -32,7 +32,7 @@ static SummaryKind classify(const Packet *packet)
 void summary_add(Summary *summary, const Packet *packet, uint32_t captured,
                  uint32_t original)
 {
-    SummaryRow *row = &summary->rows[classify(packet)];
+    SummaryRow *row = &summary->rows[summary_classify(packet)];
 
     ++row->packets;
     row->captured_bytes += captured;
