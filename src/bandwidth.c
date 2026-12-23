@@ -144,3 +144,58 @@ bool bandwidth_observe(Bandwidth *summary, const Packet *packet, uint32_t origin
     ++summary->eligible;
     return true;
 }
+
+static int compare_totals(const BandwidthTotals *a, const BandwidthTotals *b, BandwidthOrder order)
+{
+    if (order == BANDWIDTH_PACKETS && a->packets != b->packets) {
+        return a->packets > b->packets ? -1 : 1;
+    }
+    if (a->bytes != b->bytes) {
+        return a->bytes > b->bytes ? -1 : 1;
+    }
+    if (a->packets != b->packets) {
+        return a->packets > b->packets ? -1 : 1;
+    }
+    return 0;
+}
+
+static int compare_addresses(const BandwidthAddress *a, const BandwidthAddress *b)
+{
+    if (a->family != b->family) {
+        return a->family < b->family ? -1 : 1;
+    }
+    return memcmp(a->bytes, b->bytes, sizeof a->bytes);
+}
+
+static int compare_hosts(const BandwidthHost *a, const BandwidthHost *b, BandwidthOrder order)
+{
+    int totals = compare_totals(&a->total, &b->total, order);
+    return totals != 0 ? totals : compare_addresses(&a->address, &b->address);
+}
+
+size_t bandwidth_top_hosts(const Bandwidth *summary, BandwidthOrder order,
+                           const BandwidthHost **out, size_t limit)
+{
+    size_t count = 0;
+    if (limit > BANDWIDTH_RANK_LIMIT) {
+        limit = BANDWIDTH_RANK_LIMIT;
+    }
+    for (size_t i = 0; i < summary->host_count; ++i) {
+        const BandwidthHost *candidate = &summary->hosts[i];
+        size_t position = 0;
+        while (position < count && compare_hosts(candidate, out[position], order) >= 0) {
+            ++position;
+        }
+        if (position >= limit) {
+            continue;
+        }
+        if (count < limit) {
+            ++count;
+        }
+        for (size_t j = count - 1u; j > position; --j) {
+            out[j] = out[j - 1u];
+        }
+        out[position] = candidate;
+    }
+    return count;
+}

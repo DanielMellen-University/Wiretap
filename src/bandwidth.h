@@ -42,6 +42,11 @@ typedef struct {
     bool remote_only;
 } Bandwidth;
 
+typedef enum { BANDWIDTH_BYTES, BANDWIDTH_PACKETS } BandwidthOrder;
+
+size_t bandwidth_top_hosts(const Bandwidth *summary, BandwidthOrder order,
+                           const BandwidthHost **out, size_t limit);
+
 bool bandwidth_open(Bandwidth *summary, size_t limit, const BandwidthLocals *locals);
 void bandwidth_close(Bandwidth *summary);
 bool bandwidth_observe(Bandwidth *summary, const Packet *packet, uint32_t original);

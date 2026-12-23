@@ -73,6 +73,30 @@ static int conversation_counts(void)
     return 0;
 }
 
+static int host_ranking(void)
+{
+    Bandwidth summary = {0};
+    BandwidthHost sample[4] = {0};
+    const BandwidthHost *result[3] = {0};
+    summary.hosts = sample;
+    summary.host_count = 4;
+    for (unsigned i = 0; i < 4; ++i) {
+        uint8_t address[4] = {192, 0, 2, (uint8_t)(4u - i)};
+        CHECK(bandwidth_address(&sample[i].address, 4, address));
+    }
+    sample[0].total = (BandwidthTotals){400, 1};
+    sample[1].total = (BandwidthTotals){200, 3};
+    sample[2].total = (BandwidthTotals){100, 5};
+    sample[3].total = (BandwidthTotals){200, 3};
+    CHECK(bandwidth_top_hosts(&summary, BANDWIDTH_BYTES, result, 3) == 3);
+    CHECK(result[0] == &sample[0] && result[1] == &sample[3] && result[2] == &sample[1]);
+    CHECK(bandwidth_top_hosts(&summary, BANDWIDTH_PACKETS, result, 2) == 2);
+    CHECK(result[0] == &sample[2] && result[1] == &sample[3]);
+    CHECK(bandwidth_top_hosts(&summary, BANDWIDTH_PACKETS, NULL, 0) == 0);
+    CHECK(sample[0].total.bytes == 400 && sample[3].total.bytes == 200);
+    return 0;
+}
+
 int main(void)
 {
     uint8_t address[16] = {192, 0, 2, 1};
@@ -94,6 +118,6 @@ int main(void)
         CHECK(bandwidth_add_local(&locals, &candidate));
     }
     CHECK(!bandwidth_add_local(&locals, &v6) && locals.count == BANDWIDTH_LOCAL_LIMIT);
-    CHECK(host_counts() == 0 && conversation_counts() == 0);
+    CHECK(host_counts() == 0 && conversation_counts() == 0 && host_ranking() == 0);
     return 0;
 }
