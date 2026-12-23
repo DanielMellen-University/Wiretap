@@ -51,12 +51,12 @@ void summary_print(FILE *out, const Summary *summary)
     for (size_t kind = 0; kind < SUMMARY_KINDS; ++kind) {
         const SummaryRow *row = &summary->rows[kind];
         if (row->packets != 0) {
-            fprintf(out, "  %s: %" PRIu64 " packets, %" PRIu64 " captured bytes\n",
-                names[kind], row->packets, row->captured_bytes);
+            fprintf(out, "  %s: %" PRIu64 " packet%s, %" PRIu64 " captured bytes\n",
+                names[kind], row->packets, row->packets == 1 ? "" : "s", row->captured_bytes);
         }
     }
     if (summary->snapshot_truncated != 0) {
-        fprintf(out, "Partially captured: %" PRIu64 " packets\n",
-            summary->snapshot_truncated);
+        fprintf(out, "Partially captured: %" PRIu64 " packet%s\n",
+            summary->snapshot_truncated, summary->snapshot_truncated == 1 ? "" : "s");
     }
 }

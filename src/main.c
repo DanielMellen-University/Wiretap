@@ -7,10 +7,10 @@
 
 static void usage(FILE *out)
 {
-    fputs("Usage: wiretap [--limit N] <file.pcap>\nUsage: wiretap [--help | --version]\n", out);
+    fputs("Usage: wiretap [--summary | --limit N] [--] <file.pcap>\nUsage: wiretap [--help | --version]\n", out);
 }
 
-static int preview(const char *path, uint64_t limit)
+static int preview(const char *path, uint64_t limit, bool summary_only)
 {
     Capture capture;
     Record record;
@@ -32,7 +32,7 @@ static int preview(const char *path, uint64_t limit)
         Packet packet = packet_decode(record.data, record.captured, capture.linktype);
         ++count;
         summary_add(&summary, &packet, record.captured, record.original);
-        if (count > limit) {
+        if (summary_only || count > limit) {
             continue;
         }
         printf("%" PRIu64 " | %" PRIu32 ".%0*" PRIu32 " s | captured %" PRIu32
@@ -48,7 +48,7 @@ static int preview(const char *path, uint64_t limit)
     }
     printf("Packets read: %" PRIu64 "\n", count);
     summary_print(stdout, &summary);
-    if (count > limit) {
+    if (!summary_only && count > limit) {
         printf("Showing first %" PRIu64 " of %" PRIu64
             " packets. Use --limit to show more.\n", limit, count);
     }
@@ -79,6 +79,12 @@ static bool parse_limit(const char *arg, uint64_t *limit)
 
 int main(int argc, char *argv[])
 {
+    const char *path = NULL;
+    uint64_t limit = 25;
+    bool summary_only = false;
+    bool limit_set = false;
+    bool options = true;
+
     if (argc == 2 && strcmp(argv[1], "--version") == 0) {
         puts("Wiretap 0.1.0");
         return 0;
@@ -87,17 +93,28 @@ int main(int argc, char *argv[])
         usage(stdout);
         return 0;
     }
-    if (argc == 4 && strcmp(argv[1], "--limit") == 0) {
-        uint64_t limit;
-        if (!parse_limit(argv[2], &limit)) {
-            fputs("Wiretap: --limit must be a positive whole number.\n", stderr);
+    for (int index = 1; index < argc; ++index) {
+        const char *arg = argv[index];
+        if (options && strcmp(arg, "--") == 0) {
+            options = false;
+        } else if (options && strcmp(arg, "--summary") == 0 && !summary_only) {
+            summary_only = true;
+        } else if (options && strcmp(arg, "--limit") == 0 && !limit_set) {
+            if (++index == argc || !parse_limit(argv[index], &limit)) {
+                fputs("Wiretap: --limit must be a positive whole number.\n", stderr);
+                return 2;
+            }
+            limit_set = true;
+        } else if (path == NULL && (!options || arg[0] != '-')) {
+            path = arg;
+        } else {
+            usage(stderr);
             return 2;
         }
-        return preview(argv[3], limit);
     }
-    if (argc == 2 && argv[1][0] != '-') {
-        return preview(argv[1], 25);
+    if (path == NULL || (summary_only && limit_set)) {
+        usage(stderr);
+        return 2;
     }
-    usage(stderr);
-    return 2;
+    return preview(path, limit, summary_only);
 }

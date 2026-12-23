@@ -324,9 +324,32 @@ class CaptureTests(unittest.TestCase):
         result = inspect(data, "--limit", "1")
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertIn(f"UDP: 2 packets, {2 * len(frame)} captured bytes", result.stdout)
-        self.assertIn(f"ICMP: 1 packets, {len(ping)} captured bytes", result.stdout)
-        self.assertIn("Partially captured: 1 packets", result.stdout)
+        self.assertIn(f"ICMP: 1 packet, {len(ping)} captured bytes", result.stdout)
+        self.assertIn("Partially captured: 1 packet", result.stdout)
         self.assertIn("Packets read: 3", result.stdout)
+
+
+    def test_summary_does_not_display_addresses_or_packet_rows(self):
+        result = inspect(header() + record(ethernet(ipv4(udp()))), "--summary")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("UDP: 1 packet", result.stdout)
+        self.assertNotIn("192.0.2.1", result.stdout)
+        self.assertNotIn("Showing first", result.stdout)
+
+    def test_summary_still_validates_file_and_rejects_conflicting_options(self):
+        result = inspect(header() + b"x", "--summary")
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("Incomplete packet header", result.stderr)
+        result = inspect(header(), "--summary", "--limit", "1")
+        self.assertEqual(result.returncode, 2)
+
+    def test_end_of_options_allows_a_dash_prefixed_path(self):
+        with tempfile.TemporaryDirectory() as directory:
+            Path(directory, "-test.pcap").write_bytes(header())
+            result = subprocess.run([EXE, "--", "-test.pcap"], cwd=directory,
+                                    capture_output=True, text=True, timeout=5)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("Packets read: 0", result.stdout)
 
 
 if __name__ == "__main__":
