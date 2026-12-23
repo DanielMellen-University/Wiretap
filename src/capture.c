@@ -150,11 +150,16 @@ const char *capture_reset(Capture *capture)
     return read_header(capture);
 }
 
-void capture_close(Capture *capture)
+void capture_discard_bytes(Capture *capture)
 {
     free(capture->buffer);
     capture->buffer = NULL;
     capture->buffer_size = 0;
+}
+
+void capture_close(Capture *capture)
+{
+    capture_discard_bytes(capture);
     if (capture->file != NULL) {
         (void)fclose(capture->file);
         capture->file = NULL;

@@ -47,6 +47,7 @@ const char *conversation_load(const char *path, ConversationFile *index)
     if (index->scanned == CONVERSATION_RECORDS || bytes == CONVERSATION_BYTES) {
         index->limited = true;
     }
+    capture_discard_bytes(file);
     return NULL;
 }
 
@@ -104,6 +105,7 @@ bool conversation_read_previews(ConversationFile *index,
                 if (expected->seconds != record.seconds || expected->fraction != record.fraction ||
                     expected->original != record.original || !conversation_key(&packet, &current, &from_a) ||
                     from_a != expected->from_a || !conversation_equal(&current, &expected->key)) {
+                    capture_discard_bytes(file);
                     return false;
                 }
                 previews[i].line[0] = '\0';
@@ -115,5 +117,6 @@ bool conversation_read_previews(ConversationFile *index,
             }
         }
     }
+    capture_discard_bytes(file);
     return found == count;
 }

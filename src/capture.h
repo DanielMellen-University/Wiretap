@@ -37,6 +37,7 @@ CaptureNext capture_next(Capture *capture, Record *record, const char **error);
 const char *capture_open(Capture *capture, const char *path);
 const char *capture_open_saved(Capture *capture, const char *path);
 const char *capture_reset(Capture *capture);
+void capture_discard_bytes(Capture *capture);
 void capture_close(Capture *capture);
 
 #endif
