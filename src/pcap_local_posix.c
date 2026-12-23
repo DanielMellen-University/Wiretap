@@ -13,6 +13,7 @@ typedef struct {
     int parent;
     int directory;
     char stage[64];
+    bool created_file;
 } PosixStage;
 
 static int open_parent(const PcapPath *path)
@@ -35,7 +36,7 @@ static const char *last_name(const PcapPath *path)
 const char *pcap_local_read(const char *name, FILE **file)
 {
     PcapPath path;
-    struct stat info;
+    struct stat selected, opened;
     int parent, fd;
     *file = NULL;
     if (!pcap_path_parse(&path, name, false)) {
@@ -45,14 +46,15 @@ const char *pcap_local_read(const char *name, FILE **file)
     if (parent < 0) {
         return "Cannot open the saved PCAP parent directory without following links.";
     }
-    if (fstatat(parent, last_name(&path), &info, AT_SYMLINK_NOFOLLOW) != 0 ||
-        !S_ISREG(info.st_mode)) {
+    if (fstatat(parent, last_name(&path), &selected, AT_SYMLINK_NOFOLLOW) != 0 ||
+        !S_ISREG(selected.st_mode)) {
         (void)close(parent);
         return "Choose an existing regular saved PCAP file (not a link).";
     }
     fd = openat(parent, last_name(&path), O_RDONLY | O_NONBLOCK | O_NOFOLLOW | O_CLOEXEC);
     (void)close(parent);
-    if (fd < 0 || fstat(fd, &info) != 0 || !S_ISREG(info.st_mode)) {
+    if (fd < 0 || fstat(fd, &opened) != 0 || !S_ISREG(opened.st_mode) ||
+        opened.st_dev != selected.st_dev || opened.st_ino != selected.st_ino) {
         if (fd >= 0) {
             (void)close(fd);
         }
@@ -74,11 +76,17 @@ void pcap_stage_abort(PcapStage *output)
     }
     if (stage != NULL) {
         if (stage->directory >= 0) {
-            (void)unlinkat(stage->directory, "capture", 0);
+            struct stat opened, named;
+            if (stage->created_file) {
+                (void)unlinkat(stage->directory, "capture", 0);
+            }
+            if (fstat(stage->directory, &opened) == 0 &&
+                fstatat(stage->parent, stage->stage, &named, AT_SYMLINK_NOFOLLOW) == 0 &&
+                opened.st_dev == named.st_dev && opened.st_ino == named.st_ino &&
+                opened.st_uid == geteuid()) {
+                (void)unlinkat(stage->parent, stage->stage, AT_REMOVEDIR);
+            }
             (void)close(stage->directory);
-        }
-        if (stage->stage[0] != '\0') {
-            (void)unlinkat(stage->parent, stage->stage, AT_REMOVEDIR);
         }
         if (stage->parent >= 0) {
             (void)close(stage->parent);
@@ -148,6 +156,7 @@ const char *pcap_stage_open(PcapStage *output, const char *name)
     if (fd < 0) {
         return stage_error(output, "Cannot create the staged PCAP file.");
     }
+    stage->created_file = true;
     output->file = fdopen(fd, "wb");
     if (output->file == NULL) {
         (void)close(fd);
