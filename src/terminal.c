@@ -1,6 +1,8 @@
 #define _POSIX_C_SOURCE 200809L
 #include "terminal.h"
 
+#include <stdio.h>
+
 TerminalKey terminal_feed(TerminalKeys *keys, unsigned char byte)
 {
     unsigned previous = keys->escape;
@@ -74,6 +76,8 @@ TerminalKey terminal_expire_escape(TerminalKeys *keys)
 #include <poll.h>
 #include <time.h>
 #include <unistd.h>
+#include <stdlib.h>
+#include <string.h>
 
 bool terminal_available(void)
 {
@@ -107,6 +111,7 @@ bool terminal_flush(Terminal *terminal)
 
 void terminal_stop(Terminal *terminal)
 {
+    terminal_screen_stop(terminal);
     if (terminal->active) {
         int result;
         do {
@@ -114,6 +119,18 @@ void terminal_stop(Terminal *terminal)
         } while (result != 0 && errno == EINTR);
         terminal->active = false;
     }
+}
+
+static bool start_output(Terminal *terminal)
+{
+    const char *name = getenv("TERM");
+    (void)terminal;
+    return name == NULL || strcmp(name, "dumb") != 0;
+}
+
+static void stop_output(Terminal *terminal)
+{
+    (void)terminal;
 }
 
 static uint64_t monotonic_ms(void)
@@ -196,10 +213,28 @@ bool terminal_flush(Terminal *terminal)
 
 void terminal_stop(Terminal *terminal)
 {
+    terminal_screen_stop(terminal);
     if (terminal->active) {
         (void)SetConsoleMode(GetStdHandle(STD_INPUT_HANDLE), (DWORD)terminal->saved_mode);
         terminal->active = false;
     }
+}
+
+static bool start_output(Terminal *terminal)
+{
+    HANDLE output = GetStdHandle(STD_OUTPUT_HANDLE);
+    DWORD mode;
+    if (GetConsoleMode(output, &mode) == 0 ||
+        SetConsoleMode(output, mode | ENABLE_PROCESSED_OUTPUT | ENABLE_VIRTUAL_TERMINAL_PROCESSING) == 0) {
+        return false;
+    }
+    terminal->saved_output_mode = (uint32_t)mode;
+    return true;
+}
+
+static void stop_output(Terminal *terminal)
+{
+    (void)SetConsoleMode(GetStdHandle(STD_OUTPUT_HANDLE), (DWORD)terminal->saved_output_mode);
 }
 
 TerminalKey terminal_poll(Terminal *terminal, unsigned milliseconds)
@@ -245,3 +280,31 @@ TerminalKey terminal_poll(Terminal *terminal, unsigned milliseconds)
     return KEY_NONE;
 }
 #endif
+
+bool terminal_screen_start(Terminal *terminal)
+{
+    if (!terminal->active || terminal->screen_active || !start_output(terminal)) {
+        return false;
+    }
+    terminal->screen_active = true;
+    if (fputs("\x1b[?1049h", stdout) == EOF || fflush(stdout) != 0) {
+        terminal_screen_stop(terminal);
+        return false;
+    }
+    return true;
+}
+
+bool terminal_screen_clear(const Terminal *terminal)
+{
+    return terminal->screen_active && fputs("\x1b[H\x1b[2J", stdout) != EOF;
+}
+
+void terminal_screen_stop(Terminal *terminal)
+{
+    if (terminal->screen_active) {
+        (void)fputs("\x1b[?1049l", stdout);
+        (void)fflush(stdout);
+        stop_output(terminal);
+        terminal->screen_active = false;
+    }
+}

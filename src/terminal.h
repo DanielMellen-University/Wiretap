@@ -21,8 +21,10 @@ typedef struct {
 typedef struct {
     TerminalKeys keys;
     bool active;
+    bool screen_active;
 #if defined(_WIN32)
     uint32_t saved_mode;
+    uint32_t saved_output_mode;
 #else
     struct termios saved_mode;
     uint64_t escape_started_ms;
@@ -35,6 +37,9 @@ bool terminal_available(void);
 bool terminal_start(Terminal *terminal);
 bool terminal_flush(Terminal *terminal);
 void terminal_stop(Terminal *terminal);
+bool terminal_screen_start(Terminal *terminal);
+bool terminal_screen_clear(const Terminal *terminal);
+void terminal_screen_stop(Terminal *terminal);
 TerminalKey terminal_poll(Terminal *terminal, unsigned milliseconds);
 
 #endif
