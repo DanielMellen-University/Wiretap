@@ -139,6 +139,19 @@ class RecordedViewTests(unittest.TestCase):
         self.assertIn("Datagram, port 41000 to 4321", result.stdout)
         self.assertIn("Ping request", result.stdout)
 
+    def test_generic_explanations_for_short_unknown_and_fragmented_packets(self):
+        packets = [
+            b"short",
+            ethernet(b"", ethertype=0x88B5),
+            ethernet(ipv4(udp(b"firstpart"), fragments=0x2000)),
+        ]
+        result = inspect(header() + b"".join(map(record, packets)), "--view-recorded")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        rows = result.stdout.splitlines()[1:]
+        self.assertIn("This packet is incomplete or could not be interpreted.", rows[0])
+        self.assertIn("No further details were identified for this packet.", rows[1])
+        self.assertIn("This packet is one piece of a larger packet.", rows[2])
+
     def test_nanos_and_missing_endpoints(self):
         result = inspect(header(nano=True, linktype=12345) +
                          record(b"synthetic", seconds=5, fraction=456789123, original=11),

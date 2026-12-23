@@ -11,9 +11,9 @@ void view_heading(FILE *out)
 static void row_summary(FILE *out, const Packet *packet)
 {
     if (packet->note != NULL) {
-        fputs(packet->note, out);
+        fputs("This packet is incomplete or could not be interpreted.", out);
     } else if (packet->fragmented) {
-        fputs("Packet fragment", out);
+        fputs("This packet is one piece of a larger packet.", out);
     } else if (packet->has_icmp &&
                ((packet->family == 4 && packet->icmp_type == 8) ||
                 (packet->family == 6 && packet->icmp_type == 128))) {
@@ -40,7 +40,7 @@ static void row_summary(FILE *out, const Packet *packet)
         fprintf(out, "%s, port %u to %u", description,
                 (unsigned)packet->source_port, (unsigned)packet->destination_port);
     } else {
-        fputs("Packet header only", out);
+        fputs("No further details were identified for this packet.", out);
     }
 }
 
