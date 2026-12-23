@@ -61,6 +61,20 @@ def main(binary):
         invalid = follow(binary, 1, path)
         assert invalid.returncode == 1 and "Incomplete packet header" in invalid.stderr
         assert not invalid.stdout
+        no_terminal = subprocess.run([binary, "--follow", str(path)], capture_output=True,
+                                     text=True, timeout=8)
+        assert no_terminal.returncode == 2 and "needs a terminal" in no_terminal.stderr
+        first = tcp(1, 2, 31000, 80, 0x02)
+        other = tcp(1, 2, 32000, 80, 0x02)
+        path.write_bytes(pcap([(1, 123, first)] + [(2, 444, other)] * 4095 + [(3, 555, first)],
+                              nanoseconds=False))
+        capped = follow(binary, 1, path)
+        assert capped.returncode == 0, capped.stderr
+        assert "1 matching packet from 4096 scanned records (scan limit)" in capped.stdout
+        assert "#1 | 1.000123 s" in capped.stdout
+        assert "#4097" not in capped.stdout
+        beyond = follow(binary, 4097, path)
+        assert beyond.returncode == 1 and "scan limit" in beyond.stderr
 
 
 if __name__ == "__main__":

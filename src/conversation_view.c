@@ -36,8 +36,8 @@ int conversation_view_record(const char *path, uint32_t ordinal)
     }
     count = conversation_group(index.events, index.count, &selected->key, matches, index.count);
     conversation_endpoints(stdout, &selected->key);
-    printf("%zu matching packets from %" PRIu32 " scanned records%s; metadata only.\n",
-           count, index.scanned, index.limited ? " (scan limit)" : "");
+    printf("%zu matching %s from %" PRIu32 " scanned records%s; metadata only.\n",
+           count, count == 1 ? "packet" : "packets", index.scanned, index.limited ? " (scan limit)" : "");
     for (size_t i = 0; i < count; ++i) {
         conversation_row(stdout, matches[i], index.nanoseconds);
     }
