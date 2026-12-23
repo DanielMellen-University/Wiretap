@@ -19,13 +19,13 @@ Python 3 generates a small fake capture. It does not connect to a network, need 
 
 ~~~sh
 python3 examples/make_demo.py demo.pcap
-./build/wiretap demo.pcap
-./build/wiretap --summary demo.pcap
+./build/wiretap open demo.pcap
+./build/wiretap open --summary demo.pcap
 ~~~
 
-On Windows, use `py -3 examples/make_demo.py demo.pcap` and `.\build\Release\wiretap.exe demo.pcap` with Visual Studio. To run the test suite on either system, install Python 3 at configure time and run `ctest --test-dir build -C Release --output-on-failure`.
+On Windows, use `py -3 examples/make_demo.py demo.pcap` and `.\build\Release\wiretap.exe open demo.pcap` with Visual Studio. To run the test suite on either system, install Python 3 at configure time and run `ctest --test-dir build -C Release --output-on-failure`.
 
-The preview shows up to 25 packet rows by default. Use `--limit 100` to show more or `--summary` for aggregate protocol counts without addresses. Both still read the entire file and report corruption even past the last displayed packet.
+The preview shows up to 25 packet rows by default. Use `--limit 100` to show more or `--summary` for aggregate protocol counts without addresses. The named `open` command scans up to the saved-file limits below, even past the last displayed row. The legacy `wiretap FILE` preview still reads the whole file.
 
 ### What to expect
 
@@ -35,6 +35,24 @@ The preview shows up to 25 packet rows by default. Use `--limit 100` to show mor
 - **Memory and privacy:** packets above 16 MiB are rejected; one reusable packet buffer is used. Packet contents never leave your computer. A preview can show real network addresses, so share the summary or synthetic demo when appropriate.
 
 Configure with `-DBUILD_TESTING=OFF` to build just the app without Python.
+
+## Save and reopen an offline capture
+
+Use a saved capture you own or have permission to copy. Start with the synthetic sample above:
+
+~~~sh
+./build/wiretap save --authorized demo.pcap copy.pcap
+./build/wiretap open copy.pcap
+./build/wiretap open --view-recorded --filter "udp port 4321" copy.pcap
+~~~
+
+- **Open:** metadata is the default. `--view-recorded` uses the existing plain-English, redacted sentences. `--filter` accepts the same header terms as the live rows, including protocol, numeric IP address and port. It selects rows and summary totals; it does not modify the file. The separate `--follow` and `--bandwidth` commands also accept the saved copy.
+- **Save:** `--authorized` explicitly confirms permission to copy the entire selected file. The new `.pcap` has the same packet bytes, order, captured and original lengths, link type and timestamps, including microsecond or nanosecond precision. The writer uses little-endian classic PCAP 2.4 and zeroes the two reserved global fields; big-endian inputs therefore do not have identical file bytes. Supported export framings are Ethernet and raw IPv4/IPv6, including valid Ethernet FCS metadata in the global header. PCAPNG is not supported.
+- **Local destination:** choose a new filename in an existing private local directory. Neither command follows symbolic links, accepts parent traversal (`..`), or uses stdin or stdout for capture bytes. On POSIX, save needs a directory you own that other accounts cannot write and a filesystem that supports hard links. Windows accepts conventional ASCII local-drive paths, without UNC, device or alternate stream names; use a folder with private access permissions. Don't choose a synced or network-mounted directory.
+- **Limits:** both commands check at most 4,096 records and 64 MiB including headers. Open can show a bounded prefix and says when the limit is reached. Save never publishes a partial or oversized file. Its snapshot limit is 256 KiB and no record can claim an original length above 128 MiB. A malformed header, incompatible format, broken record, or detected concurrent source change prevents publication. An existing destination is never overwritten.
+- **Privacy:** copying preserves the underlying captured bytes, which can contain private data even when the preview is redacted. Don't share the resulting file without a separate privacy review. No live traffic is recorded, saved or transmitted by these commands. The existing live diagnostics keep header summaries only and cannot save live packets.
+
+The byte layout follows the [classic PCAP specification](https://datatracker.ietf.org/doc/draft-ietf-opsawg-pcap/). CI compares generated files byte-for-byte and, when an existing `tshark` executable is available, also reopens a synthetic copy with name resolution disabled.
 
 ## Pick an interface and watch local packets
 
