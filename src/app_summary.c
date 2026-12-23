@@ -1,5 +1,7 @@
 #include "app_summary.h"
 
+#include <string.h>
+
 enum { DNS_NAME_CAP = 254 };
 
 static uint16_t big16(const uint8_t *p)
@@ -133,22 +135,78 @@ static bool dns_print(FILE *out, const uint8_t *data, size_t length)
     return true;
 }
 
+/* HTTP/1 start-line shape (RFC 9112); never render the request target. */
+static size_t http_line_length(const uint8_t *data, size_t length)
+{
+    size_t limited = length < 8192u ? length : 8192u;
+    for (size_t i = 0; i + 1 < limited; ++i) {
+        if (data[i] == '\r' && data[i + 1] == '\n') {
+            return i;
+        }
+        if (data[i] == '\r' || data[i] == '\n' || data[i] == 0) {
+            return 0;
+        }
+    }
+    return 0;
+}
+
+static bool http_version(const uint8_t *data, size_t length)
+{
+    return length == 8 && memcmp(data, "HTTP/1.", 7) == 0 &&
+        (data[7] == '0' || data[7] == '1');
+}
+
+static bool http_request(FILE *out, const uint8_t *data, size_t line)
+{
+    static const char *const methods[] = {
+        "GET", "HEAD", "POST", "PUT", "DELETE", "CONNECT", "OPTIONS", "TRACE", "PATCH"
+    };
+    const uint8_t *first = memchr(data, ' ', line);
+    const uint8_t *target;
+    const uint8_t *separator;
+    size_t method;
+    if (first == NULL) {
+        return false;
+    }
+    method = (size_t)(first - data);
+    target = first + 1;
+    separator = memchr(target, ' ', line - method - 1);
+    if (separator == NULL || separator == target ||
+        !http_version(separator + 1, line - (size_t)(separator + 1 - data))) {
+        return false;
+    }
+    for (const uint8_t *part = target; part < separator; ++part) {
+        if (*part < '!' || *part > '~') {
+            return false;
+        }
+    }
+    for (size_t i = 0; i < sizeof methods / sizeof methods[0]; ++i) {
+        if (strlen(methods[i]) == method && memcmp(data, methods[i], method) == 0) {
+            fprintf(out, "The sender made an HTTP %s request.", methods[i]);
+            return true;
+        }
+    }
+    return false;
+}
+
 bool app_print_summary(FILE *out, const Packet *packet)
 {
     const uint8_t *data = packet->application;
     size_t length = packet->application_length;
-    if (data == NULL || !packet->has_ports ||
-        (packet->source_port != 53 && packet->destination_port != 53)) {
+    if (data == NULL || !packet->has_ports) {
         return false;
     }
-    if (packet->ip_protocol == 6) {
-        if (length < 2 || big16(data) != length - 2) {
-            return false; /* No TCP reassembly or ambiguous multiple messages. */
+    if (packet->source_port == 53 || packet->destination_port == 53) {
+        if (packet->ip_protocol == 6) {
+            if (length < 2 || big16(data) != length - 2) {
+                return false; /* No TCP reassembly or ambiguous multiple messages. */
+            }
+            data += 2;
+            length -= 2;
+        } else if (packet->ip_protocol != 17) {
+            return false;
         }
-        data += 2;
-        length -= 2;
-    } else if (packet->ip_protocol != 17) {
-        return false;
+        return dns_print(out, data, length);
     }
-    return dns_print(out, data, length);
+    return packet->ip_protocol == 6 && http_request(out, data, http_line_length(data, length));
 }

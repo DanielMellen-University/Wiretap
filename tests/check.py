@@ -281,6 +281,22 @@ class RecordedViewTests(unittest.TestCase):
         self.assertTrue(all("TCP connection" in row for row in rows[1:]))
         self.assertNotIn("asked DNS", "\n".join(rows[1:]))
 
+    def test_saved_http_request_displays_only_the_allowlisted_method(self):
+        request = (b"GET /private-path?token=sentinel HTTP/1.1\r\n"
+                   b"Host: private-host.example\r\nAuthorization: Basic fixture-secret\r\n"
+                   b"Cookie: private-cookie\r\n\r\nprivate-body")
+        valid = ethernet(ipv4(tcp(flags=0x18, destination=8080, payload=request), protocol=6))
+        packets = [valid]
+        for line in (b"GET /short HTTP/1.1", b"GET /tab\tpath HTTP/1.1\r\n",
+                     b"NOTPUBLIC /somewhere HTTP/1.1\r\n", b"GET /path HTTP/2.0\r\n"):
+            packets.append(ethernet(ipv4(tcp(flags=0x18, destination=80, payload=line), protocol=6)))
+        result = inspect(header() + b"".join(map(record, packets)), "--view-recorded")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(result.stdout.count("The sender made an HTTP GET request."), 1)
+        for secret in ("private-path", "token", "private-host", "fixture-secret",
+                       "private-cookie", "private-body", "NOTPUBLIC", "/short"):
+            self.assertNotIn(secret, result.stdout)
+
     def test_nanos_and_missing_endpoints(self):
         result = inspect(header(nano=True, linktype=12345) +
                          record(b"synthetic", seconds=5, fraction=456789123, original=11),
