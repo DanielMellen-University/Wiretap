@@ -1,20 +1,16 @@
 # Wiretap backlog
 
-Keep one independently testable feature per PR. Start from saved captures so users can learn the tool without administrator privileges or live traffic.
+Keep each PR focused, reviewable and covered by tests. Use synthetic capture fixtures for tests that do not require local capture privileges.
 
-## First milestone: offline preview
-
-- [x] Open classic PCAP files on Linux and Windows. Print timestamps, captured lengths and readable packet metadata for Ethernet, IPv4, IPv6 and common transports.
-- [x] Handle both byte orders, both timestamp precisions and incomplete input explicitly. Use generated synthetic fixtures for all tests.
-
-## Follow-ups
-
-1. Filter displayed records by protocol, IP or port, with errors that explain how to fix the filter.
-2. Add a conversation view, expandable packet layers and an opt-in raw-byte view. Keep raw bytes out of the default summary.
-3. Add offline DNS, HTTP, ping and TLS server-name summaries where the relevant metadata is present. Do not promise visibility into encrypted content.
-4. Rank endpoints by bytes using explicit capture and time boundaries.
-5. Add PCAPNG import and Wireshark-readable export. Make export explicit and document capture-file sensitivity.
-6. Prototype a beginner-friendly TUI against the offline reader: open, preview, filter, inspect and quit.
-7. Review platform capabilities and permissions for local diagnostic capture; then add explicit interface selection and authorized capture as a separate feature. Keep it opt-in and off by default. Do not ship elevated install settings.
-
-Live capture, payload decoding, export and the TUI are not part of the first milestone.
+| Ticket | Goal |
+| --- | --- |
+| WT-001 | Repo scaffold, BACKLOG.md, Linux + Windows CI, and raw socket capture loop |
+| WT-002 | Interface picker and live packet view |
+| WT-003 | Plain-English packet summaries: DNS, HTTP, TCP, UDP, ICMP/ping and TLS SNI |
+| WT-004 | Live filter by protocol, IP, or port |
+| WT-005 | Follow a conversation |
+| WT-006 | Packet layers and raw hex bytes view |
+| WT-007 | Save and open Wireshark-readable .pcap files |
+| WT-008 | Top bandwidth users |
+| WT-009 | Beginner-friendly TUI polish, help, and onboarding |
+| WT-010 | Release v1.0.0 |
