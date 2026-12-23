@@ -29,7 +29,11 @@ const char *live_platform_capture_to(const char *selector, FrameList *list,
     (void)selector;
     (void)list;
     (void)hooks;
+#if defined(WIRETAP_TEST_ONLY)
+    return "Fixture build cannot open live capture.";
+#else
     return "Local capture is available on Linux and Windows only; try an offline PCAP.";
+#endif
 }
 
 const char *live_platform_capture(const char *selector, FrameList *list)

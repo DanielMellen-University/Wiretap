@@ -1,7 +1,9 @@
 cmake_minimum_required(VERSION 3.20)
 project(Wiretap VERSION 0.1.0 LANGUAGES C)
 
-add_executable(wiretap src/main.c src/capture.c src/packet.c src/summary.c src/frame_list.c src/live.c src/live_linux.c src/live_windows.c src/interfaces.c src/view.c src/terminal.c src/picker.c)
+set(wiretap_ui_sources src/main.c src/capture.c src/packet.c src/summary.c src/frame_list.c
+    src/live.c src/interfaces.c src/view.c src/terminal.c src/picker.c)
+add_executable(wiretap ${wiretap_ui_sources} src/live_linux.c src/live_windows.c)
 function(wiretap_strict target)
     set_target_properties(${target} PROPERTIES C_STANDARD 11 C_STANDARD_REQUIRED YES C_EXTENSIONS NO)
     if(MSVC)
@@ -39,6 +41,14 @@ if(BUILD_TESTING)
     target_include_directories(wiretap-view-test PRIVATE src)
     wiretap_strict(wiretap-view-test)
     add_test(NAME wiretap-view COMMAND wiretap-view-test)
+    if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+        # The PTY smoke uses the real CLI but cannot open a live socket.
+        add_executable(wiretap-picker-test ${wiretap_ui_sources})
+        target_compile_definitions(wiretap-picker-test PRIVATE WIRETAP_TEST_ONLY)
+        wiretap_strict(wiretap-picker-test)
+        add_test(NAME wiretap-picker COMMAND "${Python3_EXECUTABLE}"
+            "${CMAKE_CURRENT_SOURCE_DIR}/tests/picker_smoke.py" "$<TARGET_FILE:wiretap-picker-test>")
+    endif()
     add_test(NAME wiretap-cli COMMAND "${Python3_EXECUTABLE}"
         "${CMAKE_CURRENT_SOURCE_DIR}/tests/check.py" "$<TARGET_FILE:wiretap>" "$<TARGET_FILE:wiretap-frame-list-test>")
 endif()
