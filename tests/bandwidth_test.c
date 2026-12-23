@@ -148,6 +148,42 @@ static int no_local_only_peers(void)
     return 0;
 }
 
+static int full_capacity(void)
+{
+    uint8_t source[16] = {0x20, 0x01, 0x0d, 0xb8, 1};
+    uint8_t destination[16] = {0x20, 0x01, 0x0d, 0xb8, 2};
+    Bandwidth summary;
+    const BandwidthHost *top[BANDWIDTH_RANK_LIMIT] = {0};
+    Packet packet = {0};
+    packet.family = 6;
+    packet.source_ip = source;
+    packet.destination_ip = destination;
+    packet.has_ports = true;
+    packet.ip_protocol = 6;
+    packet.source_port = 1234;
+    packet.destination_port = 80;
+    CHECK(!bandwidth_open(&summary, BANDWIDTH_MAX_RECORDS + 1u, NULL));
+    CHECK(bandwidth_open(&summary, BANDWIDTH_MAX_RECORDS, NULL));
+    for (unsigned i = 0; i < BANDWIDTH_MAX_RECORDS; ++i) {
+        source[14] = destination[14] = (uint8_t)(i >> 8u);
+        source[15] = destination[15] = (uint8_t)i;
+        CHECK(bandwidth_observe(&summary, &packet, UINT32_MAX));
+    }
+    CHECK(!bandwidth_observe(&summary, &packet, 5));
+    CHECK(summary.host_count == BANDWIDTH_MAX_RECORDS * 2u);
+    CHECK(summary.conversation_count == BANDWIDTH_MAX_RECORDS);
+    CHECK(bandwidth_top_hosts(&summary, BANDWIDTH_BYTES, top, BANDWIDTH_RANK_LIMIT + 1u) ==
+          BANDWIDTH_RANK_LIMIT);
+    CHECK(top[0]->address.bytes[4] == 1 && top[0]->address.bytes[15] == 0);
+    bandwidth_close(&summary);
+    CHECK(bandwidth_open(&summary, 2, NULL));
+    CHECK(bandwidth_observe(&summary, &packet, UINT32_MAX));
+    CHECK(bandwidth_observe(&summary, &packet, UINT32_MAX));
+    CHECK(summary.conversations[0].total.bytes == (uint64_t)UINT32_MAX * 2u);
+    bandwidth_close(&summary);
+    return 0;
+}
+
 int main(void)
 {
     uint8_t address[16] = {192, 0, 2, 1};
@@ -170,6 +206,6 @@ int main(void)
     }
     CHECK(!bandwidth_add_local(&locals, &v6) && locals.count == BANDWIDTH_LOCAL_LIMIT);
     CHECK(host_counts() == 0 && conversation_counts() == 0 && host_ranking() == 0);
-    CHECK(conversation_ranking() == 0 && no_local_only_peers() == 0);
+    CHECK(conversation_ranking() == 0 && no_local_only_peers() == 0 && full_capacity() == 0);
     return 0;
 }
