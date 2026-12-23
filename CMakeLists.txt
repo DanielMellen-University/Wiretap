@@ -78,6 +78,8 @@ if(BUILD_TESTING)
     wiretap_strict(wiretap-view-test)
     add_test(NAME wiretap-view COMMAND wiretap-view-test)
     if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+        add_test(NAME wiretap-conversation-ui COMMAND "${Python3_EXECUTABLE}"
+            "${CMAKE_CURRENT_SOURCE_DIR}/tests/conversation_ui.py" "$<TARGET_FILE:wiretap>")
         # The PTY smoke uses the real CLI but cannot open a live socket.
         add_executable(wiretap-picker-test ${wiretap_ui_sources})
         target_compile_definitions(wiretap-picker-test PRIVATE WIRETAP_TEST_ONLY WIRETAP_TEST_INTERFACE_INVENTORY)
