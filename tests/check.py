@@ -265,5 +265,18 @@ class CaptureTests(unittest.TestCase):
                 self.assertNotIn("41000 -> 443", result.stdout)
 
 
+    def test_labels_ping_for_ipv4_and_ipv6(self):
+        ping4 = ipv4(bytes((8, 0)) + bytes(6), protocol=1)
+        ping6 = ipv6(bytes((129, 0)) + bytes(6), protocol=58)
+        result = inspect(header() + record(ethernet(ping4)) + record(ethernet(ping6, 0x86DD)))
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("ICMP echo request (ping) type 8 code 0", result.stdout)
+        self.assertIn("ICMPv6 echo reply (ping) type 129 code 0", result.stdout)
+
+    def test_marks_short_icmp_header(self):
+        result = inspect(header() + record(ethernet(ipv4(bytes(3), protocol=1))))
+        self.assertIn("truncated ICMP header", result.stdout)
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -33,10 +33,30 @@ static void decode_tcp(Packet *packet, const uint8_t *data,
     packet->tcp_flags = data[13];
 }
 
+static void decode_icmp(Packet *packet, const uint8_t *data, size_t available, bool v6)
+{
+    packet->transport_name = v6 ? "ICMPv6" : "ICMP";
+    if (packet->later_fragment) {
+        return;
+    }
+    if (available < 4) {
+        packet->note = v6 ? "truncated ICMPv6 header" : "truncated ICMP header";
+        return;
+    }
+    packet->has_icmp = true;
+    packet->icmp_type = data[0];
+    packet->icmp_code = data[1];
+}
+
 static void decode_transport(Packet *packet, const uint8_t *data,
                              size_t available, size_t declared)
 {
     uint16_t length;
+    if ((packet->family == 4 && packet->ip_protocol == 1) ||
+        (packet->family == 6 && packet->ip_protocol == 58)) {
+        decode_icmp(packet, data, available, packet->family == 6);
+        return;
+    }
     if (packet->ip_protocol == 6) {
         decode_tcp(packet, data, available, declared);
         return;
@@ -234,6 +254,21 @@ void packet_print(FILE *out, const Packet *packet)
             if (packet->ip_protocol == 6) {
                 print_tcp_flags(out, packet->tcp_flags);
             }
+        }
+        if (packet->has_icmp) {
+            const char *label = NULL;
+            if ((packet->family == 4 && packet->icmp_type == 8) ||
+                (packet->family == 6 && packet->icmp_type == 128)) {
+                label = "echo request (ping)";
+            } else if ((packet->family == 4 && packet->icmp_type == 0) ||
+                (packet->family == 6 && packet->icmp_type == 129)) {
+                label = "echo reply (ping)";
+            }
+            if (label != NULL) {
+                fprintf(out, " %s", label);
+            }
+            fprintf(out, " type %u code %u", (unsigned)packet->icmp_type,
+                (unsigned)packet->icmp_code);
         }
         if (packet->fragmented) {
             fputs(" | fragment", out);

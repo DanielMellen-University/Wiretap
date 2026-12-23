@@ -24,6 +24,9 @@ typedef struct {
     uint16_t source_port;
     uint16_t destination_port;
     uint8_t tcp_flags;
+    bool has_icmp;
+    uint8_t icmp_type;
+    uint8_t icmp_code;
 } Packet;
 
 Packet packet_decode(const uint8_t *data, size_t length, uint32_t linktype);
