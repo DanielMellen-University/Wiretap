@@ -1,5 +1,5 @@
 #include "capture.h"
-#include "frame_list.h"
+#include "live.h"
 #include <stdio.h>
 
 /* No assert(): keep these checks when CMake builds in Release mode. */
@@ -16,13 +16,11 @@ static int verify_capture_and_list(const char *path)
     for (uint32_t index = 0; index < FRAME_LIST_CAPACITY + 3u; ++index) {
         const char *error = NULL;
         if (capture_next(&capture, &record, &error) != CAPTURE_NEXT_OK ||
-            record.captured != 0 || record.original != index) {
+            record.captured != 42 || record.original != index + 42u) {
             capture_close(&capture);
             return 2;
         }
-        frame_list_push(&list, (FrameObservation){
-            SUMMARY_OTHER, record.captured, record.original
-        });
+        live_observe(&list, record.data, record.captured, record.original, capture.linktype);
     }
     capture_close(&capture);
     if (list.count != FRAME_LIST_CAPACITY || list.discarded != 3 ||
@@ -30,7 +28,8 @@ static int verify_capture_and_list(const char *path)
         return 3;
     }
     for (size_t index = 0; index < FRAME_LIST_CAPACITY; ++index) {
-        if (!frame_list_at(&list, index, &frame) || frame.original_bytes != index + 3u) {
+        if (!frame_list_at(&list, index, &frame) || frame.kind != SUMMARY_UDP || frame.captured_bytes != 42 ||
+            frame.original_bytes != index + 45u) {
             return 4;
         }
     }

@@ -19,8 +19,10 @@ endif()
 include(CTest)
 if(BUILD_TESTING)
     find_package(Python3 REQUIRED COMPONENTS Interpreter)
-    add_executable(wiretap-frame-list-test tests/frame_list_test.c src/frame_list.c src/capture.c)
+    add_executable(wiretap-frame-list-test tests/frame_list_test.c
+        src/frame_list.c src/capture.c src/live.c src/packet.c src/summary.c)
     target_include_directories(wiretap-frame-list-test PRIVATE src)
+    target_compile_definitions(wiretap-frame-list-test PRIVATE WIRETAP_TEST_ONLY)
     wiretap_strict(wiretap-frame-list-test)
     add_test(NAME wiretap-cli COMMAND "${Python3_EXECUTABLE}"
         "${CMAKE_CURRENT_SOURCE_DIR}/tests/check.py" "$<TARGET_FILE:wiretap>" "$<TARGET_FILE:wiretap-frame-list-test>")

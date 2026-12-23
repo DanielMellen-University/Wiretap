@@ -394,7 +394,10 @@ class CaptureTests(unittest.TestCase):
 
     @unittest.skipUnless(LIST_TEST, "frame-list executable was not provided")
     def test_frame_list_capacity_order_and_overflow_from_pcap(self):
-        blob = header() + b"".join(record(b"", original=i) for i in range(67))
+        frame = ethernet(ipv4(udp()))
+        blob = header() + b"".join(
+            record(frame, original=len(frame) + i) for i in range(67)
+        )
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "buffer.pcap"
             path.write_bytes(blob)

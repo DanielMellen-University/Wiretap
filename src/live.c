@@ -11,7 +11,7 @@ void live_observe(FrameList *list, const uint8_t *bytes, uint32_t captured,
     frame_list_push(list, frame);
 }
 
-#if !defined(__linux__) && !defined(_WIN32)
+#if defined(WIRETAP_TEST_ONLY) || (!defined(__linux__) && !defined(_WIN32))
 const char *live_platform_capture(const char *selector, FrameList *list)
 {
     (void)selector;
