@@ -6,8 +6,9 @@ if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
     set(wiretap_linux_framing src/linux_framing.c)
 endif()
 
-set(wiretap_pcap_local "")
-if(NOT WIN32)
+if(WIN32)
+    set(wiretap_pcap_local src/pcap_local_windows.c)
+else()
     set(wiretap_pcap_local src/pcap_local_posix.c)
 endif()
 

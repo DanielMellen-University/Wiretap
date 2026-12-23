@@ -1,0 +1,239 @@
+#ifndef _WIN32_WINNT
+#define _WIN32_WINNT 0x0600
+#endif
+#define WIN32_LEAN_AND_MEAN
+#include <windows.h>
+#include <fcntl.h>
+#include <io.h>
+#include <stdlib.h>
+#include <string.h>
+
+#include "pcap_local.h"
+#include "pcap_path.h"
+
+typedef struct {
+    char full[MAX_PATH];
+    HANDLE parents[PCAP_PATH_COMPONENTS];
+    size_t count;
+    HANDLE handle;
+} WindowsPath;
+
+static void close_parents(WindowsPath *path)
+{
+    while (path->count != 0) {
+        (void)CloseHandle(path->parents[--path->count]);
+    }
+}
+
+static bool attributes(HANDLE handle, bool directory)
+{
+    BY_HANDLE_FILE_INFORMATION info;
+    return GetFileType(handle) == FILE_TYPE_DISK && GetFileInformationByHandle(handle, &info) &&
+        (info.dwFileAttributes & FILE_ATTRIBUTE_REPARSE_POINT) == 0 &&
+        ((info.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) != 0) == directory;
+}
+
+static bool pin_directory(WindowsPath *path, const char *name)
+{
+    /* Use the literal component, never a reparse target. With no delete sharing,
+       already verified directories cannot be renamed until the operation ends. */
+    HANDLE handle = CreateFileA(name, FILE_READ_ATTRIBUTES, FILE_SHARE_READ | FILE_SHARE_WRITE,
+        NULL, OPEN_EXISTING, FILE_FLAG_BACKUP_SEMANTICS | FILE_FLAG_OPEN_REPARSE_POINT, NULL);
+    if (handle == INVALID_HANDLE_VALUE) {
+        return false;
+    }
+    if (!attributes(handle, true) || path->count == PCAP_PATH_COMPONENTS) {
+        (void)CloseHandle(handle);
+        return false;
+    }
+    path->parents[path->count++] = handle;
+    return true;
+}
+
+static bool resolve_path(WindowsPath *path, const char *name, bool output)
+{
+    PcapPath parts;
+    char root[4] = "C:\\";
+    DWORD kind, length;
+
+    if (!pcap_path_parse(&parts, name, true) || (output && !pcap_path_export_name(&parts))) {
+        return false;
+    }
+    length = GetFullPathNameA(name, MAX_PATH, path->full, NULL);
+    if (length == 0 || length >= MAX_PATH || !pcap_path_parse(&parts, path->full, true) ||
+        !parts.absolute || parts.drive == '\0') {
+        return false;
+    }
+    root[0] = parts.drive;
+    kind = GetDriveTypeA(root);
+    if ((kind != DRIVE_FIXED && kind != DRIVE_REMOVABLE && kind != DRIVE_RAMDISK) ||
+        !pin_directory(path, root)) {
+        return false;
+    }
+    for (char *p = path->full + 3; *p != '\0'; ++p) {
+        if (*p == '\\') {
+            bool pinned;
+            *p = '\0';
+            pinned = pin_directory(path, path->full);
+            *p = '\\';
+            if (!pinned) {
+                return false;
+            }
+        }
+    }
+    return true;
+}
+
+static FILE *try_stream(HANDLE handle, bool writing)
+{
+    int mode = (writing ? _O_WRONLY : _O_RDONLY) | _O_BINARY | _O_NOINHERIT;
+    int fd = _open_osfhandle((intptr_t)handle, mode);
+    FILE *file;
+    if (fd < 0) {
+        (void)CloseHandle(handle);
+        return NULL;
+    }
+    file = _fdopen(fd, writing ? "wb" : "rb");
+    if (file == NULL) {
+        (void)_close(fd);
+    }
+    return file;
+}
+
+const char *pcap_local_read(const char *name, FILE **file)
+{
+    WindowsPath path = {0};
+    HANDLE handle;
+    *file = NULL;
+    if (!resolve_path(&path, name, false)) {
+        close_parents(&path);
+        return "Choose a regular local saved PCAP path without links or Windows device names.";
+    }
+    handle = CreateFileA(path.full, GENERIC_READ, FILE_SHARE_READ, NULL, OPEN_EXISTING,
+        FILE_FLAG_OPEN_REPARSE_POINT, NULL);
+    close_parents(&path);
+    if (handle == INVALID_HANDLE_VALUE) {
+        return "Cannot open the selected regular saved PCAP file.";
+    }
+    if (!attributes(handle, false)) {
+        (void)CloseHandle(handle);
+        return "Choose an existing regular saved PCAP file (not a link).";
+    }
+    *file = try_stream(handle, false);
+    return *file != NULL ? NULL : "Cannot read the selected saved PCAP file.";
+}
+
+static void discard(HANDLE handle)
+{
+    FILE_DISPOSITION_INFO disposition = {TRUE};
+    (void)SetFileInformationByHandle(handle, FileDispositionInfo, &disposition,
+        (DWORD)sizeof disposition);
+}
+
+void pcap_stage_abort(PcapStage *output)
+{
+    WindowsPath *stage = output->state;
+    if (stage != NULL) {
+        if (output->file != NULL) {
+            discard(stage->handle);
+            (void)fclose(output->file);
+        }
+        close_parents(stage);
+        free(stage);
+    }
+    *output = (PcapStage){0};
+}
+
+static const char *stage_error(PcapStage *output, const char *error)
+{
+    pcap_stage_abort(output);
+    return error;
+}
+
+const char *pcap_stage_open(PcapStage *output, const char *name)
+{
+    WindowsPath *stage = calloc(1, sizeof *stage);
+    char candidate[MAX_PATH];
+    size_t parent_chars;
+    *output = (PcapStage){0};
+    if (stage == NULL) {
+        return "Not enough memory to stage the PCAP.";
+    }
+    output->state = stage;
+    if (!resolve_path(stage, name, true)) {
+        return stage_error(output, "Choose a new local .pcap path without links or Windows device names.");
+    }
+    if (GetFileAttributesA(stage->full) != INVALID_FILE_ATTRIBUTES) {
+        return stage_error(output, "PCAP destination already exists; nothing was overwritten.");
+    }
+    if (GetLastError() != ERROR_FILE_NOT_FOUND) {
+        return stage_error(output, "Cannot check the PCAP destination.");
+    }
+    parent_chars = (size_t)(strrchr(stage->full, '\\') - stage->full) + 1u;
+    for (unsigned i = 0; i < 32; ++i) {
+        int n = snprintf(candidate, sizeof candidate, "%.*s.wiretap-%lu-%u.capture",
+            (int)parent_chars, stage->full, (unsigned long)GetCurrentProcessId(), i);
+        if (n < 0 || (size_t)n >= sizeof candidate) {
+            break;
+        }
+        stage->handle = CreateFileA(candidate, GENERIC_WRITE | DELETE, 0, NULL, CREATE_NEW,
+            FILE_ATTRIBUTE_NORMAL | FILE_FLAG_OPEN_REPARSE_POINT, NULL);
+        if (stage->handle != INVALID_HANDLE_VALUE) {
+            int fd = _open_osfhandle((intptr_t)stage->handle, _O_WRONLY | _O_BINARY | _O_NOINHERIT);
+            if (fd < 0) {
+                discard(stage->handle);
+                (void)CloseHandle(stage->handle);
+                break;
+            }
+            output->file = _fdopen(fd, "wb");
+            if (output->file == NULL) {
+                discard(stage->handle);
+                (void)_close(fd);
+                break;
+            }
+            return NULL;
+        }
+        if (GetLastError() != ERROR_FILE_EXISTS) {
+            break;
+        }
+    }
+    return stage_error(output, "Cannot create private staging beside the PCAP destination.");
+}
+
+const char *pcap_stage_commit(PcapStage *output)
+{
+    WindowsPath *stage = output->state;
+    FILE_RENAME_INFO *rename;
+    BOOL renamed;
+    DWORD error;
+    int chars;
+    DWORD size = (DWORD)(sizeof *rename + MAX_PATH * sizeof(WCHAR));
+    if (fflush(output->file) != 0 || !FlushFileBuffers(stage->handle)) {
+        return stage_error(output, "Cannot flush the staged PCAP; nothing was exported.");
+    }
+    rename = calloc(1, (size_t)size);
+    if (rename == NULL) {
+        return stage_error(output, "Not enough memory to finish the PCAP; nothing was exported.");
+    }
+    chars = MultiByteToWideChar(CP_ACP, 0, stage->full, -1, rename->FileName, MAX_PATH);
+    if (chars <= 0) {
+        free(rename);
+        return stage_error(output, "Cannot encode the PCAP destination.");
+    }
+    rename->ReplaceIfExists = FALSE;
+    rename->RootDirectory = NULL;
+    rename->FileNameLength = (DWORD)(chars - 1) * (DWORD)sizeof(WCHAR);
+    renamed = SetFileInformationByHandle(stage->handle, FileRenameInfo, rename, size);
+    error = renamed ? ERROR_SUCCESS : GetLastError();
+    free(rename);
+    if (!renamed) {
+        return stage_error(output, error == ERROR_ALREADY_EXISTS || error == ERROR_FILE_EXISTS ?
+            "PCAP destination already exists; nothing was overwritten." :
+            "Cannot publish the staged PCAP without overwriting; nothing was exported.");
+    }
+    /* Publication is complete and flushed; never mark the renamed file for deletion. */
+    (void)fclose(output->file);
+    output->file = NULL;
+    pcap_stage_abort(output);
+    return NULL;
+}
