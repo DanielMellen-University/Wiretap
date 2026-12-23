@@ -10,7 +10,7 @@ Keep each PR focused, reviewable and covered by tests. Use synthetic capture fix
 | WT-004 | Live filter by protocol, IP, or port (done, #5) |
 | WT-005 | Follow a conversation (done, #6) |
 | WT-006 | Packet layers and raw hex bytes view |
-| WT-007 | Save and open Wireshark-readable .pcap files |
+| WT-007 | Save and open Wireshark-readable .pcap files (offline save/open in review, #8; no live recording) |
 | WT-008 | Top bandwidth users (done, #7) |
 | WT-009 | Beginner-friendly TUI polish, help, and onboarding |
 | WT-010 | Release v1.0.0 |

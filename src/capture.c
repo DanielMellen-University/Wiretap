@@ -90,7 +90,7 @@ const char *capture_open(Capture *capture, const char *path)
 
 const char *capture_open_saved(Capture *capture, const char *path)
 {
-    const char *error;
+    FILE *file;
     memset(capture, 0, sizeof *capture);
 #if defined(_WIN32)
     struct __stat64 info;
@@ -106,8 +106,8 @@ const char *capture_open_saved(Capture *capture, const char *path)
         (void)_close(fd);
         return "Choose an existing regular saved PCAP file.";
     }
-    capture->file = _fdopen(fd, "rb");
-    if (capture->file == NULL) {
+    file = _fdopen(fd, "rb");
+    if (file == NULL) {
         (void)_close(fd);
     }
 #else
@@ -121,14 +121,22 @@ const char *capture_open_saved(Capture *capture, const char *path)
         (void)close(fd);
         return "Choose an existing regular saved PCAP file.";
     }
-    capture->file = fdopen(fd, "rb");
-    if (capture->file == NULL) {
+    file = fdopen(fd, "rb");
+    if (file == NULL) {
         (void)close(fd);
     }
 #endif
-    if (capture->file == NULL) {
+    return capture_open_stream(capture, file);
+}
+
+const char *capture_open_stream(Capture *capture, FILE *file)
+{
+    const char *error;
+    memset(capture, 0, sizeof *capture);
+    if (file == NULL) {
         return "Cannot read the saved PCAP file.";
     }
+    capture->file = file;
     /* The capped reader may stop after a header. Do not read ahead into its body. */
     if (setvbuf(capture->file, NULL, _IONBF, 0) != 0) {
         capture_close(capture);

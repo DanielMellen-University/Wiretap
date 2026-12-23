@@ -77,6 +77,12 @@ void view_row(FILE *out, uint64_t millis, const Packet *packet,
     print_row(out, millis, packet, captured, original, false);
 }
 
+void view_recorded_row(FILE *out, uint64_t millis, const Packet *packet,
+                       uint32_t captured, uint32_t original)
+{
+    print_row(out, millis, packet, captured, original, true);
+}
+
 bool view_stream_key(ViewStream *stream, TerminalKey key)
 {
     if (key == KEY_QUIT || ferror(stream->output)) {
@@ -126,7 +132,7 @@ int view_recorded(const char *path)
         Packet packet = packet_decode(record.data, record.captured, capture.linktype);
         uint64_t millis = (uint64_t)record.seconds * 1000u +
             record.fraction / (capture.nanoseconds ? 1000000u : 1000u);
-        print_row(stdout, millis, &packet, record.captured, record.original, true);
+        view_recorded_row(stdout, millis, &packet, record.captured, record.original);
     }
     capture_close(&capture);
     if (next == CAPTURE_NEXT_ERROR) {
