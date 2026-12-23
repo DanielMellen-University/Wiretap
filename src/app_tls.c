@@ -129,7 +129,7 @@ bool tls_print_summary(FILE *out, const uint8_t *data, size_t length)
         }
     }
     if (encrypted_hello) {
-        fputs("The sender requested a secure connection with hidden site details.", out);
+        fputs("The sender requested a secure connection, but the site name is uncertain.", out);
     } else if (seen_sni) {
         fprintf(out, "The sender requested a secure connection and advertised %.*s as its site.",
                 (int)name.length, (const char *)name.data);

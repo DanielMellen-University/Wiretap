@@ -379,9 +379,18 @@ class RecordedViewTests(unittest.TestCase):
                    for extensions in (name + encrypted_marker, encrypted_marker + name)]
         result = inspect(header() + b"".join(map(record, packets)), "--view-recorded")
         self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertEqual(result.stdout.count("secure connection with hidden site details."), 2)
+        self.assertEqual(result.stdout.count("secure connection, but the site name is uncertain."), 2)
         self.assertNotIn("cover.example", result.stdout)
         self.assertNotIn("opaque-fixture", result.stdout)
+
+    def test_only_the_explicit_saved_view_renders_application_metadata(self):
+        data = header() + record(ethernet(ipv4(udp(dns_message(), destination=53))))
+        for args in ((), ("--summary",)):
+            result = inspect(data, *args)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertNotIn("example.com", result.stdout)
+        viewed = inspect(data, "--view-recorded")
+        self.assertIn("asked DNS for the address of example.com.", viewed.stdout)
 
     def test_nanos_and_missing_endpoints(self):
         result = inspect(header(nano=True, linktype=12345) +
