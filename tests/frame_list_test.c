@@ -2,6 +2,21 @@
 #include "live.h"
 #include <stdio.h>
 
+typedef struct {
+    unsigned calls;
+    bool correct;
+} ViewFixture;
+
+static void record_row(void *state, uint64_t elapsed_ms, const Packet *packet,
+                       uint32_t captured, uint32_t original)
+{
+    ViewFixture *fixture = state;
+    ++fixture->calls;
+    fixture->correct = fixture->correct && elapsed_ms == fixture->calls &&
+        packet->family == 4 && packet->ip_protocol == 17 &&
+        captured == 42 && original == fixture->calls + 41u;
+}
+
 /* No assert(): keep these checks when CMake builds in Release mode. */
 static int verify_capture_and_list(const char *path)
 {
@@ -9,6 +24,8 @@ static int verify_capture_and_list(const char *path)
     Record record;
     FrameList list = {0};
     FrameObservation frame;
+    ViewFixture fixture = {0, true};
+    const LiveHooks hooks = {&fixture, NULL, record_row};
 
     if (capture_open(&capture, path) != NULL) {
         return 1;
@@ -21,8 +38,13 @@ static int verify_capture_and_list(const char *path)
             return 2;
         }
         live_observe(&list, record.data, record.captured, record.original, capture.linktype);
+        live_deliver(NULL, &hooks, index + 1u, record.data, record.captured,
+                     record.original, capture.linktype);
     }
     capture_close(&capture);
+    if (!fixture.correct || fixture.calls != FRAME_LIST_CAPACITY + 3u) {
+        return 6;
+    }
     if (list.count != FRAME_LIST_CAPACITY || list.discarded != 3 ||
         frame_list_at(&list, FRAME_LIST_CAPACITY, &frame)) {
         return 3;
