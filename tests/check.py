@@ -297,6 +297,24 @@ class RecordedViewTests(unittest.TestCase):
                        "private-cookie", "private-body", "NOTPUBLIC", "/short"):
             self.assertNotIn(secret, result.stdout)
 
+    def test_saved_http_response_does_not_emit_private_reason_or_headers(self):
+        lines = (
+            b"HTTP/1.1 404 private-reason\r\nSet-Cookie: fixture-cookie\r\n\r\nprivate-body",
+            b"HTTP/1.0 200 \r\n",
+            b"HTTP/1.1 402 no terminator",
+            b"HTTP/1.1 4xx Invalid\r\n",
+            b"HTTP/1.1 404 unsafe\x1b\r\n",
+        )
+        packets = [ethernet(ipv6(tcp(flags=0x18, payload=line, source=80), protocol=6), 0x86DD)
+                   for line in lines]
+        result = inspect(header() + b"".join(map(record, packets)), "--view-recorded")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("An HTTP server replied with status 404.", result.stdout)
+        self.assertIn("An HTTP server replied with status 200.", result.stdout)
+        self.assertEqual(result.stdout.count("An HTTP server replied"), 2)
+        for secret in ("private-reason", "fixture-cookie", "private-body", "unsafe"):
+            self.assertNotIn(secret, result.stdout)
+
     def test_nanos_and_missing_endpoints(self):
         result = inspect(header(nano=True, linktype=12345) +
                          record(b"synthetic", seconds=5, fraction=456789123, original=11),

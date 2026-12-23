@@ -189,6 +189,25 @@ static bool http_request(FILE *out, const uint8_t *data, size_t line)
     return false;
 }
 
+static bool http_response(FILE *out, const uint8_t *data, size_t line)
+{
+    unsigned code;
+    if (line < 13 || !http_version(data, 8) || data[8] != ' ' ||
+        data[9] < '1' || data[9] > '5' || data[10] < '0' || data[10] > '9' ||
+        data[11] < '0' || data[11] > '9' || data[12] != ' ') {
+        return false;
+    }
+    for (size_t i = 13; i < line; ++i) {
+        if ((data[i] < ' ' && data[i] != '\t') || data[i] == 0x7fu) {
+            return false;
+        }
+    }
+    code = (unsigned)(data[9] - '0') * 100u + (unsigned)(data[10] - '0') * 10u +
+        (unsigned)(data[11] - '0');
+    fprintf(out, "An HTTP server replied with status %u.", code);
+    return true;
+}
+
 bool app_print_summary(FILE *out, const Packet *packet)
 {
     const uint8_t *data = packet->application;
@@ -208,5 +227,9 @@ bool app_print_summary(FILE *out, const Packet *packet)
         }
         return dns_print(out, data, length);
     }
-    return packet->ip_protocol == 6 && http_request(out, data, http_line_length(data, length));
+    if (packet->ip_protocol == 6) {
+        size_t line = http_line_length(data, length);
+        return http_response(out, data, line) || http_request(out, data, line);
+    }
+    return false;
 }
