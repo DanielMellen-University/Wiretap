@@ -352,5 +352,22 @@ class CaptureTests(unittest.TestCase):
         self.assertIn("Packets read: 0", result.stdout)
 
 
+    def test_demo_generator_creates_readable_capture_without_overwrite(self):
+        generator = Path(__file__).resolve().parents[1] / "examples" / "make_demo.py"
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "demo.pcap"
+            command = [sys.executable, str(generator), str(path)]
+            result = subprocess.run(command, capture_output=True, text=True, timeout=5)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            summary = run("--summary", path)
+            self.assertEqual(summary.returncode, 0, summary.stderr)
+            self.assertIn("Packets read: 3", summary.stdout)
+            for protocol in ("UDP", "TCP", "ICMP"):
+                self.assertIn(f"{protocol}: 1 packet", summary.stdout)
+            result = subprocess.run(command, capture_output=True, text=True, timeout=5)
+            self.assertEqual(result.returncode, 1)
+            self.assertIn("Not overwriting", result.stderr)
+
+
 if __name__ == "__main__":
     unittest.main()
