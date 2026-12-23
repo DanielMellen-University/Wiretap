@@ -1,5 +1,6 @@
 #include "view.h"
 #include "capture.h"
+#include "app_summary.h"
 
 #include <inttypes.h>
 
@@ -47,8 +48,8 @@ static void row_summary(FILE *out, const Packet *packet)
     }
 }
 
-void view_row(FILE *out, uint64_t millis, const Packet *packet,
-              uint32_t captured, uint32_t original)
+static void print_row(FILE *out, uint64_t millis, const Packet *packet,
+                      uint32_t captured, uint32_t original, bool recorded)
 {
     const char *protocol = packet->transport_name;
     if (protocol == NULL) {
@@ -60,11 +61,19 @@ void view_row(FILE *out, uint64_t millis, const Packet *packet,
     fputs(" | ", out);
     packet_print_endpoint(out, packet, false);
     fprintf(out, " | %s | %" PRIu32 " B | ", protocol, original);
-    row_summary(out, packet);
+    if (!recorded || packet->note != NULL || packet->fragmented || !app_print_summary(out, packet)) {
+        row_summary(out, packet);
+    }
     if (captured < original) {
         fprintf(out, " (%" PRIu32 " B captured)", captured);
     }
     fputc('\n', out);
+}
+
+void view_row(FILE *out, uint64_t millis, const Packet *packet,
+              uint32_t captured, uint32_t original)
+{
+    print_row(out, millis, packet, captured, original, false);
 }
 
 bool view_stream_key(ViewStream *stream, TerminalKey key)
@@ -106,7 +115,6 @@ int view_recorded(const char *path)
     Capture capture;
     Record record;
     CaptureNext next;
-    ViewStream stream = {stdout, 0, 0, false, false, false};
     const char *error = capture_open(&capture, path);
     if (error != NULL) {
         fprintf(stderr, "Wiretap: %s\n", error);
@@ -117,7 +125,7 @@ int view_recorded(const char *path)
         Packet packet = packet_decode(record.data, record.captured, capture.linktype);
         uint64_t millis = (uint64_t)record.seconds * 1000u +
             record.fraction / (capture.nanoseconds ? 1000000u : 1000u);
-        view_stream_row(&stream, millis, &packet, record.captured, record.original);
+        print_row(stdout, millis, &packet, record.captured, record.original, true);
     }
     capture_close(&capture);
     if (next == CAPTURE_NEXT_ERROR) {

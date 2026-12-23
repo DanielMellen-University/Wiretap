@@ -52,14 +52,26 @@ def ipv6(payload=b"", protocol=17, length=None):
     ) + payload
 
 
-def udp(payload=b"", length=None):
+def udp(payload=b"", length=None, source=41000, destination=4321):
     if length is None:
         length = 8 + len(payload)
-    return struct.pack("!HHHH", 41000, 4321, length, 0) + payload
+    return struct.pack("!HHHH", source, destination, length, 0) + payload
 
 
 def tcp(offset=5, flags=0x12):
     return struct.pack("!HHIIBBHHH", 41000, 443, 0, 0, offset << 4, flags, 4096, 0, 0)
+
+
+def dns_wire_name(*labels):
+    return b"".join(bytes([len(label)]) + label for label in labels) + b"\0"
+
+
+def dns_message(name=None, kind=1, flags=0x0100, answers=b"", answer_count=0,
+                authority=b"", authority_count=0, extra=b"", extra_count=0):
+    if name is None:
+        name = dns_wire_name(b"example", b"com")
+    return (struct.pack("!6H", 1, flags, 1, answer_count, authority_count, extra_count)
+            + name + struct.pack("!HH", kind, 1) + answers + authority + extra)
 
 
 def inspect(data, *args):
@@ -192,6 +204,23 @@ class RecordedViewTests(unittest.TestCase):
         self.assertEqual(result.stdout.count("This packet is incomplete"), 2)
         self.assertNotIn("ping request", result.stdout)
         self.assertNotIn("ping reply", result.stdout)
+
+    def test_saved_dns_address_query_and_other_record_query(self):
+        queries = (dns_message(), dns_message(kind=15))
+        packets = (ethernet(ipv4(udp(query, destination=53))) for query in queries)
+        result = inspect(header() + b"".join(map(record, packets)), "--view-recorded")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("The sender asked DNS for the address of example.com.", result.stdout)
+        self.assertIn("The sender asked DNS for records about example.com.", result.stdout)
+
+    def test_saved_dns_rejects_control_bytes_and_short_question(self):
+        bad = dns_message(name=dns_wire_name(b"secret\x1b", b"example"))
+        packets = [ethernet(ipv4(udp(data, destination=53))) for data in (bad, dns_message()[:-1])]
+        result = inspect(header() + b"".join(map(record, packets)), "--view-recorded")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertNotIn("secret", result.stdout)
+        self.assertNotIn("asked DNS", result.stdout)
+        self.assertEqual(result.stdout.count("The sender sent a UDP message"), 2)
 
     def test_nanos_and_missing_endpoints(self):
         result = inspect(header(nano=True, linktype=12345) +
