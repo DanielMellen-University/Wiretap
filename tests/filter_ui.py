@@ -116,5 +116,24 @@ class FilterUI(unittest.TestCase):
             self.assertEqual(console.process.wait(timeout=5), 0)
 
 
+    def test_review_is_keyboard_only_and_pause_does_not_keep_new_rows(self):
+        with ScriptedTerminal() as console:
+            console.authorize()
+            console.screen(b"Matched 2 of 2 recent rows.")
+            start = console.send(b" ")
+            console.screen(b"Paused: new packets are not kept.", b"Matched 2 of 2 recent rows.", after=start)
+            console.screen(b"Capture stopped. Review recent headers", b"Matched 2 of 2 recent rows.",
+                           after=start)
+            start = console.send(b"/dns\r")
+            reviewed = console.screen(b"Capture stopped. Review recent headers", b"Filter: dns",
+                                      b"Matched 1 of 2 recent rows.", after=start)
+            self.assertIn(b"198.51.100.11", reviewed)
+            for not_retained in (b"198.51.100.13", b"198.51.100.14", b"198.51.100.15"):
+                self.assertNotIn(not_retained, reviewed)
+            console.send(b"q")
+            console.expect(b"Skipped while paused: 3.")
+            self.assertEqual(console.process.wait(timeout=5), 0)
+
+
 if __name__ == "__main__":
     unittest.main()
