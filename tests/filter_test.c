@@ -8,6 +8,10 @@
 
 int main(void)
 {
+    /* packet borrows these test endpoints across subsequent match checks. */
+    static const uint8_t v4[4] = {192, 168, 1, 5};
+    static const uint8_t v6[16] = {0x20, 0x01, 0x0d, 0xb8,
+                                  0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1};
     PacketFilter filter = {0};
     Packet packet = {0};
     CHECK(filter_matches(&filter, &packet));
@@ -26,9 +30,6 @@ int main(void)
     CHECK(filter_parse(&filter, "") == NULL && filter.count == 0);
     CHECK(filter_parse(&filter, "tcp tcp tcp tcp tcp tcp tcp tcp tcp") != NULL);
     {
-        const uint8_t v4[4] = {192, 168, 1, 5};
-        const uint8_t v6[16] = {0x20, 0x01, 0x0d, 0xb8,
-                               0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1};
         packet.destination_ip = v4;
         CHECK(filter_parse(&filter, "udp 192.168.1.5") == NULL);
         CHECK(filter_matches(&filter, &packet));
