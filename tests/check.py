@@ -27,6 +27,11 @@ def record(data, order="<", seconds=1, fraction=0, original=None):
     return struct.pack(order + "IIII", seconds, fraction, len(data), original) + data
 
 
+
+def ethernet(payload=b"", ethertype=0x0800):
+    return bytes.fromhex("020000000002020000000001") + struct.pack("!H", ethertype) + payload
+
+
 def inspect(data, *args):
     with tempfile.TemporaryDirectory() as directory:
         path = Path(directory) / "offline capture.pcap"
@@ -133,6 +138,20 @@ class CaptureTests(unittest.TestCase):
             result = run("--limit", limit, "test.pcap")
             self.assertEqual(result.returncode, 2)
             self.assertIn("positive whole number", result.stderr)
+
+
+    def test_shows_ethernet_endpoints_and_type(self):
+        result = inspect(header() + record(ethernet()))
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("Ethernet 02:00:00:00:00:01 -> 02:00:00:00:00:02", result.stdout)
+        self.assertIn("type 0x0800", result.stdout)
+
+    def test_marks_short_and_unsupported_link_headers(self):
+        result = inspect(header() + record(ethernet()[:13]))
+        self.assertIn("truncated Ethernet header", result.stdout)
+        result = inspect(header(linktype=101) + record(ethernet()))
+        self.assertIn("unsupported link type", result.stdout)
+        self.assertNotIn("Ethernet 02", result.stdout)
 
 
 if __name__ == "__main__":

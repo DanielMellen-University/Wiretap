@@ -1,4 +1,5 @@
 #include "capture.h"
+#include "packet.h"
 #include <inttypes.h>
 #include <stdio.h>
 #include <string.h>
@@ -30,9 +31,12 @@ static int preview(const char *path, uint64_t limit)
         if (count > limit) {
             continue;
         }
+        Packet packet = packet_decode(record.data, record.captured, capture.linktype);
         printf("%" PRIu64 " | %" PRIu32 ".%0*" PRIu32 " s | captured %" PRIu32
-            " / original %" PRIu32 " bytes\n", count, record.seconds,
+            " / original %" PRIu32 " bytes", count, record.seconds,
             capture.nanoseconds ? 9 : 6, record.fraction, record.captured, record.original);
+        packet_print(stdout, &packet);
+        putchar('\n');
     }
     capture_close(&capture);
     if (next == CAPTURE_NEXT_ERROR) {
