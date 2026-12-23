@@ -19,7 +19,9 @@ const Interface *picker_choose(Terminal *terminal, const InterfaceList *list)
         fputs("> ", stdout);
         interface_print(stdout, &list->entries[selected], selected + 1);
         fputc('\n', stdout);
-        (void)fflush(stdout);
+        if (fflush(stdout) != 0) {
+            return NULL;
+        }
         do {
             key = terminal_poll(terminal, 100);
         } while (key != KEY_UP && key != KEY_DOWN && key != KEY_ENTER && key != KEY_QUIT);

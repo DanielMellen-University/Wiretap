@@ -122,7 +122,7 @@ bool terminal_start(Terminal *terminal)
     HANDLE input = GetStdHandle(STD_INPUT_HANDLE);
     DWORD mode;
     if (!terminal_available() || GetConsoleMode(input, &mode) == 0 ||
-        SetConsoleMode(input, mode & ~(ENABLE_PROCESSED_INPUT |
+        SetConsoleMode(input, mode & ~(DWORD)(ENABLE_PROCESSED_INPUT |
             ENABLE_LINE_INPUT | ENABLE_ECHO_INPUT)) == 0) {
         return false;
     }

@@ -45,7 +45,7 @@ class PickerSmoke(unittest.TestCase):
             os.close(slave)
             slave = None
             expect(b"> ")
-            assert b"Selecting does not start capture" in transcript
+            self.assertIn(b"Selecting does not start capture", transcript)
             offset = len(transcript)
             os.write(master, b"\x1b[B")
             expect(b"> ", offset)

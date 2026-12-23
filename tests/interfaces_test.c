@@ -60,6 +60,17 @@ int main(void)
     list.entries[2].capturable = false;
     list.entries[3].capturable = false;
     CHECK(interfaces_next(&list, 0, false) == list.count);
+    Interface bad_label = {"wired", "unsafe\x1b[31m", "Ethernet", true};
+    char printed[128] = {0};
+    fixture = tmpfile();
+    CHECK(fixture != NULL);
+    interface_print(fixture, &bad_label, 1);
+    rewind(fixture);
+    CHECK(fread(printed, 1, sizeof printed - 1, fixture) > 0);
+    CHECK(fclose(fixture) == 0);
+    CHECK(strchr(printed, 27) == NULL);
+    CHECK(strstr(printed, "Ethernet (unsafe?[31m; wired)") != NULL);
+
     InterfaceList empty = {0};
     CHECK(interfaces_next(&empty, 0, false) == 0);
     return 0;
