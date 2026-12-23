@@ -14,6 +14,8 @@ int main(void)
     uint8_t from[4] = {192, 0, 2, 1};
     uint8_t to[4] = {198, 51, 100, 2};
     uint8_t memory[512] = "fixture private payload";
+    const uint8_t mac_from[6] = {2, 0, 0, 0, 0, 1};
+    const uint8_t mac_to[6] = {2, 0, 0, 0, 0, 2};
     packet.family = 4;
     packet.ip_protocol = 6;
     packet.has_ports = true;
@@ -22,6 +24,8 @@ int main(void)
     packet.transport_name = "TCP";
     packet.source_ip = from;
     packet.destination_ip = to;
+    packet.source_mac = mac_from;
+    packet.destination_mac = mac_to;
     packet.application = memory;
     packet.application_length = sizeof memory;
     live_row_copy(&row, &packet, 26, 50, 60);
@@ -34,6 +38,16 @@ int main(void)
     CHECK(recalled.application == NULL && recalled.application_length == 0);
     CHECK(recalled.source_port == 12345 && recalled.destination_port == 443);
     CHECK(row.metadata.source_ip == NULL && row.metadata.destination_ip == NULL);
+    CHECK(!row.mac_endpoints && recalled.source_mac == NULL && recalled.destination_mac == NULL);
+    {
+        LiveRow link_row;
+        Packet link_only = {0};
+        link_only.source_mac = mac_from;
+        link_only.destination_mac = mac_to;
+        live_row_copy(&link_row, &link_only, 0, 14, 14);
+        recalled = live_row_packet(&link_row);
+        CHECK(link_row.mac_endpoints && recalled.source_mac[5] == 1 && recalled.destination_mac[5] == 2);
+    }
     {
         LiveRows list = {0};
         CHECK(live_rows_at(&list, 0) == NULL);

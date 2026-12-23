@@ -27,7 +27,7 @@ void live_row_copy(LiveRow *row, const Packet *packet, uint64_t time_ms,
         memcpy(row->source_ip, packet->source_ip, width);
         memcpy(row->destination_ip, packet->destination_ip, width);
     }
-    if (packet->source_mac != NULL && packet->destination_mac != NULL) {
+    if (row->metadata.family == 0 && packet->source_mac != NULL && packet->destination_mac != NULL) {
         row->mac_endpoints = true;
         memcpy(row->source_mac, packet->source_mac, sizeof row->source_mac);
         memcpy(row->destination_mac, packet->destination_mac, sizeof row->destination_mac);
