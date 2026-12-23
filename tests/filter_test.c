@@ -59,5 +59,18 @@ int main(void)
     CHECK(filter_parse(&filter, "port 0") == NULL && !filter_matches(&filter, &packet));
     packet.source_port = 0;
     CHECK(filter_matches(&filter, &packet));
+    CHECK(filter_parse(&filter, "iPv6 ICMPv6") == NULL);
+    packet.ip_protocol = 58;
+    CHECK(filter_matches(&filter, &packet));
+    packet.family = 4;
+    packet.ip_protocol = 1;
+    CHECK(!filter_matches(&filter, &packet));
+    CHECK(filter_parse(&filter, "IPv4 icmp") == NULL && filter_matches(&filter, &packet));
+    CHECK(filter_parse(&filter, "ICMP") == NULL);
+    packet.family = 6;
+    packet.ip_protocol = 58;
+    CHECK(filter_matches(&filter, &packet));
+    packet.family = 4;
+    CHECK(!filter_matches(&filter, &packet));
     return 0;
 }

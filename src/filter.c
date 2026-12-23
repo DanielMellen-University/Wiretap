@@ -24,7 +24,8 @@ static bool next_word(const char **text, char word[FILTER_TEXT_LIMIT + 1])
         ++*text;
     }
     while (**text != '\0' && !blank(**text)) {
-        word[used++] = **text;
+        char ch = **text;
+        word[used++] = ch >= 'A' && ch <= 'Z' ? (char)(ch - 'A' + 'a') : ch;
         ++*text;
     }
     word[used] = '\0';
@@ -67,6 +68,14 @@ const char *filter_parse(PacketFilter *filter, const char *text)
             term.kind = FILTER_TCP;
         } else if (strcmp(word, "udp") == 0) {
             term.kind = FILTER_UDP;
+        } else if (strcmp(word, "icmp") == 0) {
+            term.kind = FILTER_ICMP;
+        } else if (strcmp(word, "icmpv6") == 0) {
+            term.kind = FILTER_ICMPV6;
+        } else if (strcmp(word, "ipv4") == 0) {
+            term.kind = FILTER_IPV4;
+        } else if (strcmp(word, "ipv6") == 0) {
+            term.kind = FILTER_IPV6;
         } else if (strcmp(word, "port") == 0) {
             if (!next_word(&text, word) || !read_port(word, &term.port)) {
                 return "A port needs a number from 0 to 65535.";
@@ -101,6 +110,17 @@ bool filter_matches(const PacketFilter *filter, const Packet *packet)
                 !((packet->source_ip != NULL && memcmp(term->address, packet->source_ip, width) == 0) ||
                     (packet->destination_ip != NULL &&
                      memcmp(term->address, packet->destination_ip, width) == 0))) {
+                return false;
+            }
+        } else if (term->kind == FILTER_IPV4 || term->kind == FILTER_IPV6) {
+            unsigned family = term->kind == FILTER_IPV4 ? 4u : 6u;
+            if (packet->family != family) {
+                return false;
+            }
+        } else if (term->kind == FILTER_ICMP || term->kind == FILTER_ICMPV6) {
+            bool v6 = packet->family == 6 && packet->ip_protocol == 58;
+            bool v4 = packet->family == 4 && packet->ip_protocol == 1;
+            if (!v6 && (term->kind == FILTER_ICMPV6 || !v4)) {
                 return false;
             }
         } else {
