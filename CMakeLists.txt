@@ -80,6 +80,13 @@ if(BUILD_TESTING)
         wiretap_strict(wiretap-picker-test)
         add_test(NAME wiretap-picker COMMAND "${Python3_EXECUTABLE}"
             "${CMAKE_CURRENT_SOURCE_DIR}/tests/picker_smoke.py" "$<TARGET_FILE:wiretap-picker-test>")
+        add_executable(wiretap-filter-ui-test ${wiretap_ui_sources} tests/filter_live_fixture.c)
+        target_include_directories(wiretap-filter-ui-test PRIVATE src)
+        target_compile_definitions(wiretap-filter-ui-test PRIVATE WIRETAP_TEST_ONLY
+            WIRETAP_TEST_INTERFACE_INVENTORY WIRETAP_FILTER_UI_FIXTURE)
+        wiretap_strict(wiretap-filter-ui-test)
+        add_test(NAME wiretap-filter-ui COMMAND "${Python3_EXECUTABLE}"
+            "${CMAKE_CURRENT_SOURCE_DIR}/tests/filter_ui.py" "$<TARGET_FILE:wiretap-filter-ui-test>")
     endif()
     add_test(NAME wiretap-cli COMMAND "${Python3_EXECUTABLE}"
         "${CMAKE_CURRENT_SOURCE_DIR}/tests/check.py" "$<TARGET_FILE:wiretap>" "$<TARGET_FILE:wiretap-frame-list-test>")
