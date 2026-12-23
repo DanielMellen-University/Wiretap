@@ -15,6 +15,29 @@ typedef struct {
     size_t count;
 } BandwidthLocals;
 
+typedef struct {
+    uint64_t bytes;
+    uint64_t packets;
+} BandwidthTotals;
+
+typedef struct {
+    BandwidthAddress address;
+    BandwidthTotals total;
+} BandwidthHost;
+
+typedef struct {
+    BandwidthHost *hosts;
+    size_t host_count;
+    size_t record_limit;
+    size_t observed;
+    size_t eligible;
+    BandwidthLocals locals;
+    bool remote_only;
+} Bandwidth;
+
+bool bandwidth_open(Bandwidth *summary, size_t limit, const BandwidthLocals *locals);
+void bandwidth_close(Bandwidth *summary);
+bool bandwidth_observe(Bandwidth *summary, const Packet *packet, uint32_t original);
 bool bandwidth_address(BandwidthAddress *out, unsigned family, const uint8_t *bytes);
 bool bandwidth_address_equal(const BandwidthAddress *left, const BandwidthAddress *right);
 bool bandwidth_add_local(BandwidthLocals *locals, const BandwidthAddress *address);
