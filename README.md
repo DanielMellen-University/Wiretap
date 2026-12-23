@@ -69,6 +69,16 @@ Only the saved view reads these application fields. It never displays HTTP paths
 
 The parsers use bounded message framing for [DNS](https://www.rfc-editor.org/rfc/rfc1035), [HTTP/1](https://www.rfc-editor.org/rfc/rfc9112), and [TLS ClientHello and server names](https://www.rfc-editor.org/rfc/rfc6066).
 
+## Follow a conversation in a saved capture
+
+Use a classic PCAP file you have permission to inspect. Run `wiretap --follow summaries.pcap`, pick a packet with **Up/Down**, then press **Enter**. The first screen lists TCP, UDP, and echo packets that can be grouped; the conversation page shows both directions in timestamp order. **Esc** goes back and **Q** quits.
+
+The two endpoints are labeled A and B. Wiretap matches TCP/UDP by IP address and port, or echo pings by address and identifier. Different protocols, address families and VLANs stay separate. Reused address/port pairs are treated as one group; this is not TCP session tracking or stream reassembly. Fragmented, unrecognized and incomplete headers are skipped.
+
+**Space** toggles limited text for the current conversation only. It can show redacted HTTP/1 request/status lines and allowlisted FTP/SMTP control tokens. Targets, reasons, headers, arguments, bodies and other byte content stay hidden. This mode never opens a network interface, writes a capture, or sends data.
+
+Without a terminal, use `wiretap --follow-record 3 summaries.pcap` to follow original PCAP packet number 3 with metadata only. Numbers count all records, including packets omitted by the selector. The offline follow modes scan at most the first 4,096 records or 64 MiB of captured data. A scan-limit notice means there might be additional matches later in the file.
+
 ## Short local diagnostic
 
 This mode is optional. Only monitor a local interface you own or are authorized to observe. Use `--capture-summary <local-interface> --authorized`. Choose a single interface name on Linux, or a specific local IPv4 address on Windows. For the interactive picker and packet rows, run Wiretap with no arguments instead.
