@@ -20,8 +20,13 @@ bool bandwidth_address_equal(const BandwidthAddress *left, const BandwidthAddres
     return left->family == right->family && memcmp(left->bytes, right->bytes, sizeof left->bytes) == 0;
 }
 
+static bool unicast(const BandwidthAddress *address);
+
 bool bandwidth_add_local(BandwidthLocals *locals, const BandwidthAddress *address)
 {
+    if (!unicast(address)) {
+        return false;
+    }
     if (bandwidth_is_local(locals, address)) {
         return true;
     }
@@ -76,7 +81,15 @@ static bool unicast(const BandwidthAddress *address)
     if (address->family == 4) {
         return address->bytes[0] > 0 && address->bytes[0] < 224;
     }
-    return address->bytes[0] != 255u && memcmp(address->bytes, empty, sizeof empty) != 0;
+    return address->family == 6 && address->bytes[0] != 255u &&
+        memcmp(address->bytes, empty, sizeof empty) != 0;
+}
+
+static bool loopback(const BandwidthAddress *address)
+{
+    static const uint8_t v6[16] = {0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1};
+    return address->family == 4 ? address->bytes[0] == 127u :
+        memcmp(address->bytes, v6, sizeof v6) == 0;
 }
 
 static void count_host(Bandwidth *summary, const BandwidthAddress *address, uint32_t bytes)
@@ -130,7 +143,7 @@ bool bandwidth_observe(Bandwidth *summary, const Packet *packet, uint32_t origin
     local_destination = bandwidth_is_local(&summary->locals, &destination);
     if (summary->remote_only) {
         const BandwidthAddress *peer = local_source ? &destination : &source;
-        if (local_source == local_destination || (peer->family == 4 && peer->bytes[0] == 127u)) {
+        if (local_source == local_destination || loopback(peer)) {
             return false;
         }
         count_host(summary, peer, original);

@@ -73,7 +73,7 @@ int bandwidth_file(int argc, char **argv)
             BandwidthAddress address;
             if (++i == argc || !bandwidth_parse_address(&address, argv[i]) ||
                 !bandwidth_add_local(&locals, &address)) {
-                fputs("Wiretap: --local needs a numeric IPv4 or IPv6 address (up to 32).\n", stderr);
+                fputs("Wiretap: --local needs a numeric IPv4 or IPv6 unicast address (up to 32).\n", stderr);
                 return 2;
             }
         } else if (path == NULL && (!options || argv[i][0] != '-')) {

@@ -116,6 +116,38 @@ static int conversation_ranking(void)
     return 0;
 }
 
+static int no_local_only_peers(void)
+{
+    static const uint8_t here[16] = {0x20, 0x01, 0x0d, 0xb8};
+    static const uint8_t loop6[16] = {0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1};
+    static const uint8_t peer[16] = {0x20, 0x01, 0x0d, 0xb8, 0x01};
+    static const uint8_t multicast[16] = {0xff, 0x02};
+    static const uint8_t unset[16] = {0};
+    static const uint8_t group_mac[6] = {1, 0, 0, 0, 0, 0};
+    BandwidthLocals locals = {0};
+    BandwidthAddress address;
+    Bandwidth summary;
+    Packet packet = {0};
+    CHECK(bandwidth_address(&address, 6, multicast) && !bandwidth_add_local(&locals, &address));
+    CHECK(bandwidth_address(&address, 6, unset) && !bandwidth_add_local(&locals, &address));
+    CHECK(bandwidth_address(&address, 6, here) && bandwidth_add_local(&locals, &address));
+    CHECK(bandwidth_open(&summary, 4, &locals));
+    packet.family = 6;
+    packet.source_ip = here;
+    packet.destination_ip = loop6;
+    CHECK(!bandwidth_observe(&summary, &packet, 100));
+    packet.destination_ip = multicast;
+    CHECK(!bandwidth_observe(&summary, &packet, 100));
+    packet.destination_ip = peer;
+    packet.destination_mac = group_mac;
+    CHECK(!bandwidth_observe(&summary, &packet, 100));
+    packet.destination_mac = NULL;
+    CHECK(bandwidth_observe(&summary, &packet, 100));
+    CHECK(summary.eligible == 1 && summary.host_count == 1 && summary.hosts[0].total.bytes == 100);
+    bandwidth_close(&summary);
+    return 0;
+}
+
 int main(void)
 {
     uint8_t address[16] = {192, 0, 2, 1};
@@ -138,6 +170,6 @@ int main(void)
     }
     CHECK(!bandwidth_add_local(&locals, &v6) && locals.count == BANDWIDTH_LOCAL_LIMIT);
     CHECK(host_counts() == 0 && conversation_counts() == 0 && host_ranking() == 0);
-    CHECK(conversation_ranking() == 0);
+    CHECK(conversation_ranking() == 0 && no_local_only_peers() == 0);
     return 0;
 }
