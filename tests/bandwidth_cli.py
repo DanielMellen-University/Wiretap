@@ -66,6 +66,24 @@ def test_dns(binary, path):
                ("out-of-scope", "unexpected", "broken", "partial", "\x1b"))
 
 
+def test_dns_conflicts(binary, path):
+    baseline = [
+        (1, 0, tcp(1, 2, 31000, 80, 0x18, b"a" * 400)),
+        (2, 0, dns_udp(dns_answer(b"Cache.Example.test", "192.0.2.2"))),
+        (3, 0, dns_udp(dns_answer(b"cache.example.test", "192.0.2.2"))),
+    ]
+    path.write_bytes(pcap(baseline))
+    verified = run(binary, "--local", "192.0.2.1", path)
+    assert verified.returncode == 0 and "192.0.2.2 | observed DNS: cache.example.test" in verified.stdout
+    path.write_bytes(pcap(baseline + [
+        (4, 0, dns_udp(dns_answer(b"conflict.example.test", "192.0.2.2"))),
+        (5, 0, dns_udp(dns_answer(b"Cache.Example.test", "192.0.2.2"))),
+    ]))
+    ambiguous = run(binary, "--local", "192.0.2.1", path)
+    assert ambiguous.returncode == 0 and "192.0.2.2 | observed DNS:" not in ambiguous.stdout
+    assert "cache.example" not in ambiguous.stdout and "conflict.example" not in ambiguous.stdout
+
+
 def main(binary):
     with tempfile.TemporaryDirectory() as directory:
         path = pathlib.Path(directory) / "bandwidth.pcap"
@@ -96,6 +114,7 @@ def main(binary):
         invalid = run(binary, "--local", "localhost", path)
         assert invalid.returncode == 2 and "numeric IPv4 or IPv6" in invalid.stderr
         test_dns(binary, path)
+        test_dns_conflicts(binary, path)
 
 
 if __name__ == "__main__":
