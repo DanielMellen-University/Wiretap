@@ -41,6 +41,16 @@ def ipv4(payload=b"", protocol=17, fragments=0, options=b"", total=None):
     ) + options + payload
 
 
+def ipv6(payload=b"", protocol=17, length=None):
+    if length is None:
+        length = len(payload)
+    return struct.pack(
+        "!IHBB16s16s", 0x60000000, length, protocol, 64,
+        bytes.fromhex("20010db8000000000000000000000001"),
+        bytes.fromhex("20010db8000000000000000000000002"),
+    ) + payload
+
+
 def inspect(data, *args):
     with tempfile.TemporaryDirectory() as directory:
         path = Path(directory) / "offline capture.pcap"
@@ -187,6 +197,22 @@ class CaptureTests(unittest.TestCase):
                               (ipv4(total=24), "truncated IPv4 packet")):
             with self.subTest(label=label):
                 result = inspect(header() + record(ethernet(packet)))
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertIn(label, result.stdout)
+
+
+    def test_describes_ipv6_endpoints(self):
+        result = inspect(header() + record(ethernet(ipv6(protocol=59), 0x86DD)))
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("IPv6 2001:db8:0:0:0:0:0:1 -> 2001:db8:0:0:0:0:0:2", result.stdout)
+        self.assertIn("IP protocol 59", result.stdout)
+
+    def test_explains_invalid_and_short_ipv6_headers(self):
+        for packet, label in ((bytes(39), "truncated IPv6 header"),
+                              (bytes(40), "invalid IPv6 header"),
+                              (ipv6(length=8), "truncated IPv6 packet")):
+            with self.subTest(label=label):
+                result = inspect(header() + record(ethernet(packet, 0x86DD)))
                 self.assertEqual(result.returncode, 0, result.stderr)
                 self.assertIn(label, result.stdout)
 

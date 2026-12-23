@@ -37,6 +37,25 @@ static void decode_ipv4(Packet *packet, const uint8_t *data, size_t length)
     }
 }
 
+static void decode_ipv6(Packet *packet, const uint8_t *data, size_t length)
+{
+    if (length < 40) {
+        packet->note = "truncated IPv6 header";
+        return;
+    }
+    if ((data[0] >> 4) != 6) {
+        packet->note = "invalid IPv6 header";
+        return;
+    }
+    packet->family = 6;
+    packet->source_ip = data + 8;
+    packet->destination_ip = data + 24;
+    packet->ip_protocol = data[6];
+    if (length - 40 < big16(data + 4)) {
+        packet->note = "truncated IPv6 packet";
+    }
+}
+
 Packet packet_decode(const uint8_t *data, size_t length, uint32_t linktype)
 {
     Packet packet = {0};
@@ -69,6 +88,8 @@ Packet packet_decode(const uint8_t *data, size_t length, uint32_t linktype)
     }
     if (packet.ether_type == 0x0800u) {
         decode_ipv4(&packet, data + offset, length - offset);
+    } else if (packet.ether_type == 0x86ddu) {
+        decode_ipv6(&packet, data + offset, length - offset);
     }
     return packet;
 }
@@ -86,6 +107,16 @@ static void print_ipv4(FILE *out, const uint8_t *ip)
         (unsigned)ip[2], (unsigned)ip[3]);
 }
 
+static void print_ipv6(FILE *out, const uint8_t *ip)
+{
+    for (size_t word = 0; word < 8; ++word) {
+        if (word != 0) {
+            fputc(':', out);
+        }
+        fprintf(out, "%x", (unsigned)big16(ip + word * 2u));
+    }
+}
+
 void packet_print(FILE *out, const Packet *packet)
 {
     if (packet->source_mac != NULL) {
@@ -98,11 +129,13 @@ void packet_print(FILE *out, const Packet *packet)
         }
         fprintf(out, " | type 0x%04x", (unsigned)packet->ether_type);
     }
-    if (packet->family == 4) {
-        fputs(" | IPv4 ", out);
-        print_ipv4(out, packet->source_ip);
+    if (packet->family != 0) {
+        void (*print_ip)(FILE *, const uint8_t *) =
+            packet->family == 4 ? print_ipv4 : print_ipv6;
+        fprintf(out, " | IPv%u ", packet->family);
+        print_ip(out, packet->source_ip);
         fputs(" -> ", out);
-        print_ipv4(out, packet->destination_ip);
+        print_ip(out, packet->destination_ip);
         fprintf(out, " | IP protocol %u", (unsigned)packet->ip_protocol);
         if (packet->fragmented) {
             fputs(" | fragment", out);
