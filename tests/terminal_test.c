@@ -18,6 +18,7 @@ int main(void)
     CHECK(terminal_feed(&keys, '\r') == KEY_ENTER);
     CHECK(terminal_feed(&keys, '\n') == KEY_ENTER);
     CHECK(terminal_feed(&keys, ' ') == KEY_SPACE);
+    CHECK(terminal_feed(&keys, '/') == KEY_FILTER);
     CHECK(terminal_feed(&keys, 'y') == KEY_YES);
     CHECK(terminal_feed(&keys, 'n') == KEY_QUIT);
     CHECK(terminal_feed(&keys, 'q') == KEY_QUIT);

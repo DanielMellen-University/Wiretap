@@ -10,7 +10,7 @@
 #endif
 
 typedef enum {
-    KEY_NONE, KEY_UP, KEY_DOWN, KEY_ENTER, KEY_SPACE, KEY_YES, KEY_QUIT
+    KEY_NONE, KEY_UP, KEY_DOWN, KEY_ENTER, KEY_SPACE, KEY_YES, KEY_QUIT, KEY_FILTER
 } TerminalKey;
 
 typedef struct {

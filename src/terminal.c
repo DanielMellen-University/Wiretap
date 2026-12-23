@@ -25,6 +25,7 @@ TerminalKey terminal_feed(TerminalKeys *keys, unsigned char byte)
     case '\n':
     case '\r': return KEY_ENTER;
     case ' ': return KEY_SPACE;
+    case '/': return KEY_FILTER;
     case 'y':
     case 'Y': return KEY_YES;
     case 3:
