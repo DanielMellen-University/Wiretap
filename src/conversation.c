@@ -51,3 +51,18 @@ bool conversation_equal(const ConversationKey *a, const ConversationKey *b)
         a->vlan_ids[1] == b->vlan_ids[1] &&
         endpoint_order(&a->a, &b->a) == 0 && endpoint_order(&a->b, &b->b) == 0;
 }
+
+bool conversation_event(const Packet *packet, ConversationEvent *event,
+                        uint32_t ordinal, uint32_t seconds, uint32_t fraction, uint32_t original)
+{
+    if (!conversation_key(packet, &event->key, &event->from_a)) {
+        return false;
+    }
+    event->ordinal = ordinal;
+    event->seconds = seconds;
+    event->fraction = fraction;
+    event->original = original;
+    event->tcp_flags = packet->tcp_flags;
+    event->icmp_type = packet->icmp_type;
+    return true;
+}

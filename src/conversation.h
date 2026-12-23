@@ -20,6 +20,19 @@ typedef struct {
 
 /* The key owns all bytes; it survives reuse of the input capture buffer. */
 bool conversation_key(const Packet *packet, ConversationKey *key, bool *from_a);
+typedef struct {
+    ConversationKey key;
+    uint32_t ordinal;
+    uint32_t seconds;
+    uint32_t fraction;
+    uint32_t original;
+    uint8_t tcp_flags;
+    uint8_t icmp_type;
+    bool from_a;
+} ConversationEvent;
+
+bool conversation_event(const Packet *packet, ConversationEvent *event,
+                        uint32_t ordinal, uint32_t seconds, uint32_t fraction, uint32_t original);
 bool conversation_equal(const ConversationKey *a, const ConversationKey *b);
 
 #endif

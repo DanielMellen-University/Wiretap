@@ -9,6 +9,7 @@ int main(void)
     uint8_t frame[40] = {0x45};
     ConversationKey request, reply, different;
     bool from_a;
+    ConversationEvent event;
     Packet packet;
     frame[3] = 40;
     frame[9] = 6;
@@ -21,6 +22,9 @@ int main(void)
     frame[32] = 0x50;
     packet = packet_decode(frame, sizeof frame, 228);
     CHECK(conversation_key(&packet, &request, &from_a) && from_a);
+    CHECK(conversation_event(&packet, &event, 4, 12, 987654321u, 40));
+    CHECK(conversation_equal(&request, &event.key) && event.from_a);
+    CHECK(event.ordinal == 4 && event.seconds == 12 && event.fraction == 987654321u && event.original == 40);
     frame[15] = 2;
     frame[19] = 1;
     frame[21] = 21;
