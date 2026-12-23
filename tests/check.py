@@ -133,7 +133,7 @@ class RecordedViewTests(unittest.TestCase):
                    ethernet(ipv4(tcp(flags=0x11), protocol=6)),
                    ethernet(ipv4(tcp(flags=0x14), protocol=6)),
                    ethernet(ipv4(tcp(flags=0x10), protocol=6)),
-                   ethernet(ipv4(udp())), ethernet(ipv4(bytes([8, 0, 0, 0]), protocol=1))]
+                   ethernet(ipv4(udp())), ethernet(ipv4(bytes([8, 0]) + bytes(6), protocol=1))]
         result = inspect(header() + b"".join(record(packet) for packet in packets),
                          "--view-recorded")
         self.assertEqual(result.returncode, 0, result.stderr)
@@ -181,6 +181,17 @@ class RecordedViewTests(unittest.TestCase):
         self.assertTrue(all("can be reached (ping request)." in rows[i] for i in (0, 2)))
         self.assertTrue(all("can be reached (ping reply)." in rows[i] for i in (1, 3)))
         self.assertNotIn("ping request", rows[4])
+
+    def test_truncated_echo_header_is_not_treated_as_a_ping(self):
+        packets = [
+            ethernet(ipv4(bytes([8, 0]) + bytes(5), protocol=1)),
+            ethernet(ipv6(bytes([129, 0]) + bytes(5), protocol=58), 0x86DD),
+        ]
+        result = inspect(header() + b"".join(map(record, packets)), "--view-recorded")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(result.stdout.count("This packet is incomplete"), 2)
+        self.assertNotIn("ping request", result.stdout)
+        self.assertNotIn("ping reply", result.stdout)
 
     def test_nanos_and_missing_endpoints(self):
         result = inspect(header(nano=True, linktype=12345) +

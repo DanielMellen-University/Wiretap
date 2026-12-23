@@ -43,6 +43,12 @@ static void decode_icmp(Packet *packet, const uint8_t *data, size_t available, b
         packet->note = v6 ? "truncated ICMPv6 header" : "truncated ICMP header";
         return;
     }
+    if (data[1] == 0 && available < 8 &&
+        ((!v6 && (data[0] == 0 || data[0] == 8)) ||
+         (v6 && (data[0] == 128 || data[0] == 129)))) {
+        packet->note = "truncated ping header";
+        return;
+    }
     packet->has_icmp = true;
     packet->icmp_type = data[0];
     packet->icmp_code = data[1];
