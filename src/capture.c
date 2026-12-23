@@ -129,6 +129,11 @@ const char *capture_open_saved(Capture *capture, const char *path)
     if (capture->file == NULL) {
         return "Cannot read the saved PCAP file.";
     }
+    /* The capped reader may stop after a header. Do not read ahead into its body. */
+    if (setvbuf(capture->file, NULL, _IONBF, 0) != 0) {
+        capture_close(capture);
+        return "Cannot limit read-ahead for the saved PCAP file.";
+    }
     error = read_header(capture);
     if (error != NULL) {
         capture_close(capture);

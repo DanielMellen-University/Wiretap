@@ -1,4 +1,5 @@
 """Drive the actual offline CLI with synthetic frames, without sockets."""
+import os
 import pathlib
 import struct
 import subprocess
@@ -54,6 +55,11 @@ def main(binary):
             assert invalid.returncode == 2 and "positive packet number" in invalid.stderr
         nonfile = follow(binary, 1, directory)
         assert nonfile.returncode == 1 and "regular saved PCAP" in nonfile.stderr
+        if hasattr(os, "mkfifo"):
+            fifo = pathlib.Path(directory) / "not-a-capture"
+            os.mkfifo(fifo)
+            nonfile = follow(binary, 1, fifo)
+            assert nonfile.returncode == 1 and "regular saved PCAP" in nonfile.stderr
         path.write_bytes(pcap([(1, 0, b"")]))
         invalid = follow(binary, 1, path)
         assert invalid.returncode == 1 and "no supported conversation" in invalid.stderr

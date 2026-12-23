@@ -89,7 +89,8 @@ bool conversation_read_previews(ConversationFile *index,
         file->linktype != index->linktype || file->snaplen != index->snaplen) {
         return false;
     }
-    for (uint32_t ordinal = 1; ordinal <= index->scanned && found < count; ++ordinal) {
+    for (uint32_t ordinal = 1; ordinal <= index->scanned && found < count &&
+         bytes < CONVERSATION_BYTES; ++ordinal) {
         if (capture_next_bounded(file, &record, &error, CONVERSATION_BYTES - bytes) != CAPTURE_NEXT_OK) {
             break;
         }
