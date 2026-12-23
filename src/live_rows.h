@@ -31,5 +31,7 @@ Packet live_row_packet(const LiveRow *row);
 void live_rows_push(LiveRows *list, const Packet *packet, uint64_t time_ms,
                     uint32_t captured, uint32_t original);
 const LiveRow *live_rows_at(const LiveRows *list, size_t age);
+/* Write up to limit newest matching rows in chronological order; return match count. */
+size_t live_rows_render(FILE *out, const LiveRows *list, const PacketFilter *filter, size_t limit);
 
 #endif

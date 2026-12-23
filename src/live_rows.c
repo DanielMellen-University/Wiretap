@@ -1,4 +1,5 @@
 #include "live_rows.h"
+#include "view.h"
 
 #include <string.h>
 
@@ -78,4 +79,32 @@ const LiveRow *live_rows_at(const LiveRows *list, size_t age)
         return NULL;
     }
     return &list->slots[(list->next + LIVE_ROW_LIMIT - list->count + age) % LIVE_ROW_LIMIT];
+}
+
+size_t live_rows_render(FILE *out, const LiveRows *list, const PacketFilter *filter, size_t limit)
+{
+    size_t matched = 0;
+    size_t skip;
+    bool visible[LIVE_ROW_LIMIT] = {0};
+    for (size_t i = 0; i < list->count; ++i) {
+        const LiveRow *row = live_rows_at(list, i);
+        Packet packet = live_row_packet(row);
+        visible[i] = filter_matches(filter, &packet);
+        if (visible[i]) {
+            ++matched;
+        }
+    }
+    skip = matched > limit ? matched - limit : 0;
+    for (size_t i = 0; i < list->count; ++i) {
+        if (visible[i]) {
+            if (skip != 0) {
+                --skip;
+            } else {
+                const LiveRow *row = live_rows_at(list, i);
+                Packet packet = live_row_packet(row);
+                view_row(out, row->time_ms, &packet, row->captured, row->original);
+            }
+        }
+    }
+    return matched;
 }

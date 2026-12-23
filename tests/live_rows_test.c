@@ -45,5 +45,24 @@ int main(void)
         CHECK(live_rows_at(&list, LIVE_ROW_LIMIT - 1)->time_ms == LIVE_ROW_LIMIT + 3u);
         CHECK(live_rows_at(&list, LIVE_ROW_LIMIT) == NULL);
     }
+    {
+        LiveRows list = {0};
+        PacketFilter filter = {0};
+        char shown[512] = {0};
+        FILE *out = tmpfile();
+        CHECK(out != NULL);
+        live_rows_push(&list, &packet, 100, 50, 50);
+        packet.destination_port = 8080;
+        live_rows_push(&list, &packet, 200, 50, 50);
+        packet.destination_port = 443;
+        live_rows_push(&list, &packet, 300, 50, 50);
+        CHECK(filter_parse(&filter, "tcp port 443") == NULL);
+        CHECK(live_rows_render(out, &list, &filter, 1) == 2);
+        rewind(out);
+        CHECK(fread(shown, 1, sizeof shown - 1, out) > 0);
+        CHECK(fclose(out) == 0);
+        CHECK(strstr(shown, "0.300") != NULL && strstr(shown, "0.100") == NULL);
+        CHECK(strstr(shown, "0.200") == NULL && strstr(shown, "8080") == NULL);
+    }
     return 0;
 }
