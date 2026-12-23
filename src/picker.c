@@ -103,6 +103,9 @@ static bool live_draw(ActiveView *active)
     view_heading(stdout);
     matched = live_rows_render(stdout, &active->rows, &active->editor.active,
                                live_rows_view_limit(height, width));
+    if (matched == 0 && active->rows.count != 0) {
+        puts("No recent packets match the active filter.");
+    }
     printf("Matched %zu of %zu recent rows.\n", matched, active->rows.count);
     active->last_draw = terminal_now_ms();
     active->dirty = false;

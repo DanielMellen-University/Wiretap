@@ -92,5 +92,29 @@ class FilterUI(unittest.TestCase):
             self.assertEqual(console.process.wait(timeout=5), 0)
 
 
+    def test_invalid_edit_keeps_active_filter_and_shows_a_valid_example(self):
+        with ScriptedTerminal() as console:
+            console.authorize()
+            console.screen(b"Matched 2 of 2 recent rows.")
+            start = console.send(b"/tcp port 443 198.51.100.12\r")
+            selected = console.screen(b"Filter: tcp port 443 198.51.100.12",
+                                      b"Matched 1 of 2 recent rows.", after=start)
+            self.assertIn(b"198.51.100.12", selected)
+            self.assertNotIn(b"198.51.100.11", selected)
+            start = console.send(b"/ wrong\r")
+            invalid = console.screen(b"Try: dns, 192.168.1.5, or tcp port 443.",
+                                     b"Filter: tcp port 443 198.51.100.12",
+                                     b"Matched 1 of 2 recent rows.", after=start)
+            self.assertIn(b"198.51.100.12", invalid)
+            start = console.send(b"\x1b")
+            console.screen(b"Filter: (none)", b"Matched 2 of 2 recent rows.", after=start)
+            start = console.send(b"/port 5656\r")
+            console.screen(b"No recent packets match the active filter.",
+                           b"Matched 0 of 2 recent rows.", after=start)
+            console.send(b"q")
+            console.expect(b"\x1b[?1049l")
+            self.assertEqual(console.process.wait(timeout=5), 0)
+
+
 if __name__ == "__main__":
     unittest.main()
