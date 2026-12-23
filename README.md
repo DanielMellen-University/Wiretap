@@ -46,7 +46,7 @@ Run `./build/wiretap` in a Linux terminal (`.\build\Release\wiretap.exe` in a Wi
 
 Use `wiretap --list-interfaces` for a numbered text list or `wiretap --interface 2` to jump to the consent prompt for row 2. Exact interface labels also work when unique; use numbers if a name matches multiple entries. `--interface 2 --authorized` explicitly confirms permission when launching in a terminal. `--pick-interface` is a preview-only picker that never captures.
 
-Live rows are allowed only in an interactive terminal, never with redirected input or output. They show addresses and other header metadata, not application payloads. Wiretap does not save or send live rows; your terminal scrollback can still contain what you saw. Sessions stop after three seconds or 128 reads. Linux uses one selected interface; Windows uses one local IPv4 address, so adapters without a usable IPv4 address are not selectable.
+Live rows are allowed only in an interactive terminal, never with redirected input or output. They show addresses and other header metadata, not application payloads. Wiretap does not save or send live rows; your terminal scrollback can still contain what you saw. Sessions stop after three seconds or 128 reads. Linux accepts one interface with verified Ethernet-compatible framing, including loopback. IP-only tunnels and interfaces whose framing cannot be verified are not selectable. Windows uses one local IPv4 address, so adapters without a usable IPv4 address are not selectable.
 
 If capture is denied and you are authorized, use `sudo ./build/wiretap` on Linux, or open **Windows Terminal → Run as administrator** and run `.\build\Release\wiretap.exe` from the repo folder. Wiretap never elevates itself.
 
@@ -63,4 +63,4 @@ This mode is optional. Only monitor a local interface you own or are authorized 
 
 The [Linux packet socket](https://man7.org/linux/man-pages/man7/packet.7.html) and [Windows IP-level receive mode](https://learn.microsoft.com/en-us/windows/win32/winsock/sio-rcvall) require OS permission. Wiretap does not elevate itself, transmit packets, or request promiscuous reception. It stops after three seconds or 128 reads, retains at most 64 metadata observations, and prints aggregate counts only. It does not save frames or retain payloads. Linux keeps ordinary inbound-to-host and outbound observations; Windows keeps IPv4 packets whose source or destination is the selected local address. If permission is unavailable, the sample file and offline preview do not need it.
 
-CI exercises capture reading and retained metadata using synthetic saved packets; it does not open a live socket.
+CI exercises capture reading and retained metadata using synthetic saved packets. The Linux fixture also checks that unknown and mismatched frame types never reach the row renderer. CI does not open a live socket.
