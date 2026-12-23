@@ -34,7 +34,8 @@ const char *live_platform_capture(const char *selector, FrameList *list)
     if (index == 0 || index > INT_MAX) {
         return "Interface name not found. Choose a named local interface you are allowed to monitor.";
     }
-    fd = socket(AF_PACKET, SOCK_RAW, htons(ETH_P_ALL));
+    /* Protocol zero receives nothing until binding selects the interface. */
+    fd = socket(AF_PACKET, SOCK_RAW, 0);
     if (fd < 0) {
         return errno == EPERM || errno == EACCES ?
             "Permission denied for local packet capture. Try offline PCAP preview." :

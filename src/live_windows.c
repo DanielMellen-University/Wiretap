@@ -2,6 +2,9 @@
 
 #if defined(_WIN32)
 #define WIN32_LEAN_AND_MEAN
+#ifndef _WIN32_WINNT
+#define _WIN32_WINNT 0x0601
+#endif
 #include <winsock2.h>
 #include <ws2tcpip.h>
 #include <mstcpip.h>
@@ -15,6 +18,7 @@ const char *live_platform_capture(const char *selector, FrameList *list)
     DWORD returned_bytes = 0;
     RCVALL_VALUE capture_mode = RCVALL_IPLEVEL;
     ULONG host_address;
+    u_long nonblocking = 1;
     ULONGLONG started;
     uint8_t data[LIVE_FRAME_CAPACITY];
     const char *error = NULL;
@@ -43,6 +47,10 @@ const char *live_platform_capture(const char *selector, FrameList *list)
     }
     if (bind(handle, (const struct sockaddr *)&binding, (int)sizeof binding) == SOCKET_ERROR) {
         error = "Could not bind packet capture to that local IPv4 address.";
+        goto done;
+    }
+    if (ioctlsocket(handle, FIONBIO, &nonblocking) == SOCKET_ERROR) {
+        error = "Could not configure bounded Windows packet reads.";
         goto done;
     }
     /* IPLEVEL does not ask the interface to enter promiscuous mode. */
@@ -78,6 +86,9 @@ const char *live_platform_capture(const char *selector, FrameList *list)
             break;
         }
         size = recv(handle, (char *)data, (int)sizeof data, 0);
+        if (size == SOCKET_ERROR && WSAGetLastError() == WSAEWOULDBLOCK) {
+            continue;
+        }
         if (size == SOCKET_ERROR) {
             error = "Could not read a packet from the selected local interface.";
             break;
