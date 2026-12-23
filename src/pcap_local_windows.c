@@ -3,6 +3,7 @@
 #endif
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
+#include <aclapi.h>
 #include <fcntl.h>
 #include <io.h>
 #include <stdint.h>
@@ -13,10 +14,18 @@
 #include "pcap_path.h"
 
 typedef struct {
+    SECURITY_ATTRIBUTES attributes;
+    SECURITY_DESCRIPTOR descriptor;
+    TOKEN_USER *user;
+    ACL *acl;
+} PrivateSecurity;
+
+typedef struct {
     char full[MAX_PATH];
     HANDLE parents[PCAP_PATH_COMPONENTS];
     size_t count;
     HANDLE handle;
+    PrivateSecurity security;
 } WindowsPath;
 
 static void close_parents(WindowsPath *path)
@@ -143,6 +152,82 @@ bool pcap_source_info(FILE *file, PcapSourceInfo *info)
     return true;
 }
 
+static bool init_private_security(PrivateSecurity *security, HANDLE parent)
+{
+    HANDLE token;
+    DWORD flags, bytes = 0;
+    DWORD acl_bytes;
+    PSID sid;
+    BOOL received;
+    if (!GetVolumeInformationByHandleW(parent, NULL, 0, NULL, NULL, &flags, NULL, 0) ||
+        (flags & FILE_PERSISTENT_ACLS) == 0 ||
+        !OpenProcessToken(GetCurrentProcess(), TOKEN_QUERY, &token)) {
+        return false;
+    }
+    (void)GetTokenInformation(token, TokenUser, NULL, 0, &bytes);
+    if (bytes == 0) {
+        (void)CloseHandle(token);
+        return false;
+    }
+    security->user = malloc(bytes);
+    if (security->user == NULL) {
+        (void)CloseHandle(token);
+        return false;
+    }
+    received = GetTokenInformation(token, TokenUser, security->user, bytes, &bytes);
+    (void)CloseHandle(token);
+    if (!received || !IsValidSid(security->user->User.Sid)) {
+        return false;
+    }
+    sid = security->user->User.Sid;
+    acl_bytes = (DWORD)(sizeof(ACL) + offsetof(ACCESS_ALLOWED_ACE, SidStart)) + GetLengthSid(sid);
+    security->acl = malloc(acl_bytes);
+    if (security->acl == NULL ||
+        !InitializeAcl(security->acl, acl_bytes, ACL_REVISION) ||
+        !AddAccessAllowedAce(security->acl, ACL_REVISION, FILE_ALL_ACCESS, sid) ||
+        !InitializeSecurityDescriptor(&security->descriptor, SECURITY_DESCRIPTOR_REVISION) ||
+        !SetSecurityDescriptorOwner(&security->descriptor, sid, FALSE) ||
+        !SetSecurityDescriptorDacl(&security->descriptor, TRUE, security->acl, FALSE) ||
+        !SetSecurityDescriptorControl(&security->descriptor, SE_DACL_PROTECTED, SE_DACL_PROTECTED)) {
+        return false;
+    }
+    security->attributes.nLength = (DWORD)sizeof security->attributes;
+    security->attributes.lpSecurityDescriptor = &security->descriptor;
+    security->attributes.bInheritHandle = FALSE;
+    return true;
+}
+
+static bool verify_private_security(const WindowsPath *stage)
+{
+    ACL *dacl = NULL;
+    PSID owner = NULL;
+    PSECURITY_DESCRIPTOR descriptor = NULL;
+    SECURITY_DESCRIPTOR_CONTROL control;
+    DWORD revision;
+    ACL_SIZE_INFORMATION size;
+    void *raw_ace = NULL;
+    bool verified = false;
+    DWORD status = GetSecurityInfo(stage->handle, SE_FILE_OBJECT,
+        OWNER_SECURITY_INFORMATION | DACL_SECURITY_INFORMATION, &owner, NULL, &dacl, NULL, &descriptor);
+    PSID user = stage->security.user->User.Sid;
+
+    if (status == ERROR_SUCCESS && owner != NULL && dacl != NULL &&
+        EqualSid(owner, user) && GetSecurityDescriptorControl(descriptor, &control, &revision) &&
+        (control & SE_DACL_PROTECTED) != 0 &&
+        GetAclInformation(dacl, &size, (DWORD)sizeof size, AclSizeInformation) && size.AceCount == 1 &&
+        GetAce(dacl, 0, &raw_ace)) {
+        ACCESS_ALLOWED_ACE *ace = raw_ace;
+        verified = ace->Header.AceType == ACCESS_ALLOWED_ACE_TYPE && ace->Header.AceFlags == 0 &&
+            ace->Mask == FILE_ALL_ACCESS &&
+            ace->Header.AceSize >= (DWORD)offsetof(ACCESS_ALLOWED_ACE, SidStart) + GetLengthSid(user) &&
+            EqualSid((PSID)&ace->SidStart, user);
+    }
+    if (descriptor != NULL) {
+        (void)LocalFree(descriptor);
+    }
+    return verified;
+}
+
 static void discard(HANDLE handle)
 {
     FILE_DISPOSITION_INFO disposition = {TRUE};
@@ -159,6 +244,8 @@ void pcap_stage_abort(PcapStage *output)
             (void)fclose(output->file);
         }
         close_parents(stage);
+        free(stage->security.acl);
+        free(stage->security.user);
         free(stage);
     }
     *output = (PcapStage){0};
@@ -189,6 +276,9 @@ const char *pcap_stage_open(PcapStage *output, const char *name)
     if (GetLastError() != ERROR_FILE_NOT_FOUND) {
         return stage_error(output, "Cannot check the PCAP destination.");
     }
+    if (!init_private_security(&stage->security, stage->parents[stage->count - 1])) {
+        return stage_error(output, "Cannot establish private PCAP permissions. Choose a local ACL-capable volume.");
+    }
     parent_chars = (size_t)(strrchr(stage->full, '\\') - stage->full) + 1u;
     for (unsigned i = 0; i < 32; ++i) {
         int n = snprintf(candidate, sizeof candidate, "%.*s.wiretap-%lu-%u.capture",
@@ -196,10 +286,17 @@ const char *pcap_stage_open(PcapStage *output, const char *name)
         if (n < 0 || (size_t)n >= sizeof candidate) {
             break;
         }
-        stage->handle = CreateFileA(candidate, GENERIC_WRITE | DELETE, 0, NULL, CREATE_NEW,
+        stage->handle = CreateFileA(candidate, GENERIC_WRITE | DELETE | READ_CONTROL, 0,
+            &stage->security.attributes, CREATE_NEW,
             FILE_ATTRIBUTE_NORMAL | FILE_FLAG_OPEN_REPARSE_POINT, NULL);
         if (stage->handle != INVALID_HANDLE_VALUE) {
-            int fd = _open_osfhandle((intptr_t)stage->handle, _O_WRONLY | _O_BINARY | _O_NOINHERIT);
+            int fd;
+            if (!verify_private_security(stage)) {
+                discard(stage->handle);
+                (void)CloseHandle(stage->handle);
+                return stage_error(output, "Cannot verify private PCAP staging permissions; nothing was exported.");
+            }
+            fd = _open_osfhandle((intptr_t)stage->handle, _O_WRONLY | _O_BINARY | _O_NOINHERIT);
             if (fd < 0) {
                 discard(stage->handle);
                 (void)CloseHandle(stage->handle);
@@ -231,6 +328,9 @@ const char *pcap_stage_commit(PcapStage *output)
     if (fflush(output->file) != 0 || !FlushFileBuffers(stage->handle)) {
         return stage_error(output, "Cannot flush the staged PCAP; nothing was exported.");
     }
+    if (!verify_private_security(stage)) {
+        return stage_error(output, "PCAP permissions could not be verified; nothing was exported.");
+    }
     info = calloc(1, (size_t)size);
     if (info == NULL) {
         return stage_error(output, "Not enough memory to finish the PCAP; nothing was exported.");
@@ -250,6 +350,11 @@ const char *pcap_stage_commit(PcapStage *output)
         return stage_error(output, error == ERROR_ALREADY_EXISTS || error == ERROR_FILE_EXISTS ?
             "PCAP destination already exists; nothing was overwritten." :
             "Cannot publish the staged PCAP without overwriting; nothing was exported.");
+    }
+    /* Same-directory rename preserves this protected DACL. Verify on the same
+       still-exclusive handle before releasing the saved file to readers. */
+    if (!verify_private_security(stage)) {
+        return stage_error(output, "PCAP permissions changed during publication; the copy was discarded.");
     }
     /* Publication is complete and flushed; never mark the renamed file for deletion. */
     (void)fclose(output->file);
