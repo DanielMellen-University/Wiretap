@@ -1,5 +1,6 @@
 #include "view.h"
 #include "capture.h"
+#include "app_summary.h"
 
 #include <inttypes.h>
 
@@ -11,41 +12,44 @@ void view_heading(FILE *out)
 static void row_summary(FILE *out, const Packet *packet)
 {
     if (packet->note != NULL) {
-        fputs(packet->note, out);
+        fputs("This packet is incomplete or could not be interpreted.", out);
     } else if (packet->fragmented) {
-        fputs("Packet fragment", out);
-    } else if (packet->has_icmp &&
+        fputs("This packet is one piece of a larger packet.", out);
+    } else if (packet->has_icmp && packet->icmp_code == 0 &&
                ((packet->family == 4 && packet->icmp_type == 8) ||
                 (packet->family == 6 && packet->icmp_type == 128))) {
-        fputs("Ping request", out);
-    } else if (packet->has_icmp &&
+        fputs("The sender asked whether the other device can be reached (ping request).", out);
+    } else if (packet->has_icmp && packet->icmp_code == 0 &&
                ((packet->family == 4 && packet->icmp_type == 0) ||
                 (packet->family == 6 && packet->icmp_type == 129))) {
-        fputs("Ping reply", out);
+        fputs("The sender replied that it can be reached (ping reply).", out);
     } else if (packet->has_ports) {
-        const char *description = "Datagram";
         if (packet->ip_protocol == 6) {
+            const char *action = "sent data on a";
             if ((packet->tcp_flags & 0x04u) != 0) {
-                description = "Connection reset";
+                action = "reset a";
             } else if ((packet->tcp_flags & 0x12u) == 0x12u) {
-                description = "Connection start reply";
+                action = "answered a request to start a";
             } else if ((packet->tcp_flags & 0x02u) != 0) {
-                description = "Connection start";
+                action = "asked to start a";
             } else if ((packet->tcp_flags & 0x01u) != 0) {
-                description = "Connection closing";
-            } else {
-                description = "Segment";
+                action = "asked to close a";
+            } else if ((packet->tcp_flags & 0x10u) != 0) {
+                action = "sent an update on a";
             }
+            fprintf(out, "The sender %s TCP connection from port %u to port %u.", action,
+                    (unsigned)packet->source_port, (unsigned)packet->destination_port);
+        } else {
+            fprintf(out, "The sender sent a UDP message from port %u to port %u.",
+                    (unsigned)packet->source_port, (unsigned)packet->destination_port);
         }
-        fprintf(out, "%s, port %u to %u", description,
-                (unsigned)packet->source_port, (unsigned)packet->destination_port);
     } else {
-        fputs("Packet header only", out);
+        fputs("No further details were identified for this packet.", out);
     }
 }
 
-void view_row(FILE *out, uint64_t millis, const Packet *packet,
-              uint32_t captured, uint32_t original)
+static void print_row(FILE *out, uint64_t millis, const Packet *packet,
+                      uint32_t captured, uint32_t original, bool recorded)
 {
     const char *protocol = packet->transport_name;
     if (protocol == NULL) {
@@ -56,12 +60,21 @@ void view_row(FILE *out, uint64_t millis, const Packet *packet,
     packet_print_endpoint(out, packet, true);
     fputs(" | ", out);
     packet_print_endpoint(out, packet, false);
-    fprintf(out, " | %s | %" PRIu32 " B | ", protocol, original);
-    row_summary(out, packet);
+    fprintf(out, " | %s | %" PRIu32 " B", protocol, original);
     if (captured < original) {
         fprintf(out, " (%" PRIu32 " B captured)", captured);
     }
+    fputs(" | ", out);
+    if (!recorded || packet->note != NULL || packet->fragmented || !app_print_summary(out, packet)) {
+        row_summary(out, packet);
+    }
     fputc('\n', out);
+}
+
+void view_row(FILE *out, uint64_t millis, const Packet *packet,
+              uint32_t captured, uint32_t original)
+{
+    print_row(out, millis, packet, captured, original, false);
 }
 
 bool view_stream_key(ViewStream *stream, TerminalKey key)
@@ -103,7 +116,6 @@ int view_recorded(const char *path)
     Capture capture;
     Record record;
     CaptureNext next;
-    ViewStream stream = {stdout, 0, 0, false, false, false};
     const char *error = capture_open(&capture, path);
     if (error != NULL) {
         fprintf(stderr, "Wiretap: %s\n", error);
@@ -114,7 +126,7 @@ int view_recorded(const char *path)
         Packet packet = packet_decode(record.data, record.captured, capture.linktype);
         uint64_t millis = (uint64_t)record.seconds * 1000u +
             record.fraction / (capture.nanoseconds ? 1000000u : 1000u);
-        view_stream_row(&stream, millis, &packet, record.captured, record.original);
+        print_row(stdout, millis, &packet, record.captured, record.original, true);
     }
     capture_close(&capture);
     if (next == CAPTURE_NEXT_ERROR) {

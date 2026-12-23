@@ -31,6 +31,10 @@ static void decode_tcp(Packet *packet, const uint8_t *data,
     packet->source_port = big16(data);
     packet->destination_port = big16(data + 2);
     packet->tcp_flags = data[13];
+    if (!packet->fragmented && available == declared && available > header_bytes) {
+        packet->application = data + header_bytes;
+        packet->application_length = available - header_bytes;
+    }
 }
 
 static void decode_icmp(Packet *packet, const uint8_t *data, size_t available, bool v6)
@@ -41,6 +45,12 @@ static void decode_icmp(Packet *packet, const uint8_t *data, size_t available, b
     }
     if (available < 4) {
         packet->note = v6 ? "truncated ICMPv6 header" : "truncated ICMP header";
+        return;
+    }
+    if (data[1] == 0 && available < 8 &&
+        ((!v6 && (data[0] == 0 || data[0] == 8)) ||
+         (v6 && (data[0] == 128 || data[0] == 129)))) {
+        packet->note = "truncated ping header";
         return;
     }
     packet->has_icmp = true;
@@ -82,6 +92,9 @@ static void decode_transport(Packet *packet, const uint8_t *data,
     packet->destination_port = big16(data + 2);
     if (!packet->fragmented && available < length) {
         packet->note = "truncated UDP datagram";
+    } else if (!packet->fragmented && available == declared && length > 8) {
+        packet->application = data + 8;
+        packet->application_length = (size_t)length - 8u;
     }
 }
 
@@ -131,6 +144,7 @@ static void decode_ipv6(Packet *packet, const uint8_t *data, size_t length)
     size_t declared;
     size_t available;
     unsigned extensions = 0;
+    bool seen_fragment = false;
 
     if (length < 40) {
         packet->note = "truncated IPv6 header";
@@ -172,6 +186,11 @@ static void decode_ipv6(Packet *packet, const uint8_t *data, size_t length)
         packet->ip_protocol = data[0];
         if (fragment) {
             uint16_t flags = big16(data + 2);
+            if (seen_fragment) {
+                packet->note = "more than one IPv6 fragment header";
+                return;
+            }
+            seen_fragment = true;
             packet->later_fragment = (flags & 0xfff8u) != 0;
             packet->fragmented = packet->later_fragment || (flags & 1u) != 0;
             if (packet->later_fragment) {

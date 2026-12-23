@@ -30,7 +30,7 @@ The preview shows up to 25 packet rows by default. Use `--limit 100` to show mor
 ### What to expect
 
 - **Classic PCAP 2.4:** both byte orders and both timestamp precisions. PCAPNG is not supported. If exporting from another analyzer, select classic PCAP with Ethernet or raw IP framing.
-- **Metadata only:** capture time, lengths, Ethernet/VLAN, IPv4/IPv6 addresses, TCP/UDP ports and ICMP echo labels. Unknown link types and protocols remain counted without guessed labels. Wiretap does not reassemble fragments, verify checksums, decode application payloads or start local capture unless you select it explicitly.
+- **Metadata only:** the ordinary preview shows capture time, lengths, Ethernet/VLAN, IP addresses and transport headers. The explicit saved packet view also reads a few protocol fields for its sentences (see below). Wiretap does not reassemble packets, verify checksums, decrypt traffic, or start local capture unless you select it explicitly.
 - **Captured vs. original:** the first byte count is what's saved in the file. It can be below the original packet size if the capture only kept part of each packet. A file ending inside a record is instead an error, reported by packet number.
 - **Memory and privacy:** packets above 16 MiB are rejected; one reusable packet buffer is used. Packet contents never leave your computer. A preview can show real network addresses, so share the summary or synthetic demo when appropriate.
 
@@ -50,12 +50,20 @@ Live rows are allowed only in an interactive terminal, never with redirected inp
 
 If capture is denied and you are authorized, use `sudo ./build/wiretap` on Linux, or open **Windows Terminal → Run as administrator** and run `.\build\Release\wiretap.exe` from the repo folder. Wiretap never elevates itself.
 
-No permission or no compatible interface? Use the same packet columns on a file without touching a live interface:
+## Read plain-English summaries from a saved capture
+
+Use a saved capture you are authorized to inspect. This command never opens a network interface:
 
 ~~~sh
-python3 examples/make_demo.py demo.pcap
-./build/wiretap --view-recorded demo.pcap
+python3 examples/make_demo.py --protocol-summaries summaries.pcap
+./build/wiretap --view-recorded summaries.pcap
 ~~~
+
+The last column explains TCP connections, UDP messages and IPv4/IPv6 pings. It can also identify DNS questions and replies (UDP or a single complete TCP message on port 53), HTTP/1.0 or HTTP/1.1 methods and status codes, and the advertised TLS site name from a complete ClientHello in the first TLS record. These are observations, not proof of who controls a site or whether a connection completed.
+
+Only the saved view reads these application fields. It never displays HTTP paths, query strings, headers, credentials, reasons supplied by the server, or bodies. It does not display DNS resource data or TLS session values. DNS and TLS names can still be sensitive; review the output before sharing it. A possible encrypted ClientHello cover name is not displayed. Split messages, other HTTP versions, invalid names, and malformed data fall back to a generic transport or packet sentence.
+
+The parsers use bounded message framing for [DNS](https://www.rfc-editor.org/rfc/rfc1035), [HTTP/1](https://www.rfc-editor.org/rfc/rfc9112), and [TLS ClientHello and server names](https://www.rfc-editor.org/rfc/rfc6066).
 
 ## Short local diagnostic
 
@@ -63,4 +71,4 @@ This mode is optional. Only monitor a local interface you own or are authorized 
 
 The [Linux packet socket](https://man7.org/linux/man-pages/man7/packet.7.html) and [Windows IP-level receive mode](https://learn.microsoft.com/en-us/windows/win32/winsock/sio-rcvall) require OS permission. Wiretap does not elevate itself, transmit packets, or request promiscuous reception. It stops after three seconds or 128 reads, retains at most 64 metadata observations, and prints aggregate counts only. It does not save frames or retain payloads. Linux keeps ordinary inbound-to-host and outbound observations; Windows keeps IPv4 packets whose source or destination is the selected local address. If permission is unavailable, the sample file and offline preview do not need it.
 
-CI exercises capture reading and retained metadata using synthetic saved packets. The Linux fixture also checks that unknown and mismatched frame types never reach the row renderer. CI does not open a live socket.
+CI exercises every summary with synthetic saved frames, including truncated captures, malformed message lengths and a check that the live row renderer stays header-only. The Linux fixture also checks that unknown and mismatched frame types never reach the row renderer. CI does not open a live socket.
