@@ -26,6 +26,8 @@ typedef struct {
 } Summary;
 
 SummaryKind summary_classify(const Packet *packet);
+void summary_add_kind(Summary *summary, SummaryKind kind, uint32_t captured,
+                      uint32_t original);
 void summary_add(Summary *summary, const Packet *packet, uint32_t captured,
                  uint32_t original);
 void summary_print(FILE *out, const Summary *summary);

@@ -29,16 +29,22 @@ SummaryKind summary_classify(const Packet *packet)
     return SUMMARY_OTHER;
 }
 
-void summary_add(Summary *summary, const Packet *packet, uint32_t captured,
-                 uint32_t original)
+void summary_add_kind(Summary *summary, SummaryKind kind, uint32_t captured,
+                      uint32_t original)
 {
-    SummaryRow *row = &summary->rows[summary_classify(packet)];
+    SummaryRow *row = &summary->rows[kind];
 
     ++row->packets;
     row->captured_bytes += captured;
     if (captured < original) {
         ++summary->snapshot_truncated;
     }
+}
+
+void summary_add(Summary *summary, const Packet *packet, uint32_t captured,
+                 uint32_t original)
+{
+    summary_add_kind(summary, summary_classify(packet), captured, original);
 }
 
 void summary_print(FILE *out, const Summary *summary)

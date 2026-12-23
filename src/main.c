@@ -1,5 +1,6 @@
 #include "capture.h"
 #include "packet.h"
+#include "live.h"
 #include "summary.h"
 #include <inttypes.h>
 #include <stdio.h>
@@ -7,7 +8,9 @@
 
 static void usage(FILE *out)
 {
-    fputs("Usage: wiretap [--summary | --limit N] [--] <file.pcap>\nUsage: wiretap [--help | --version]\n", out);
+    fputs("Usage: wiretap [--summary | --limit N] [--] <file.pcap>\n"
+          "Usage: wiretap [--help | --version]\n"
+          "Usage: wiretap --capture-summary <local-interface> --authorized\n", out);
 }
 
 static int preview(const char *path, uint64_t limit, bool summary_only)
@@ -55,6 +58,30 @@ static int preview(const char *path, uint64_t limit, bool summary_only)
     return 0;
 }
 
+static int local_summary(const char *selector)
+{
+    FrameList list = {0};
+    Summary summary = {0};
+    const char *error = live_platform_capture(selector, &list);
+
+    if (error != NULL) {
+        fprintf(stderr, "Wiretap: %s\n", error);
+        return 1;
+    }
+    for (size_t index = 0; index < list.count; ++index) {
+        FrameObservation frame;
+        if (frame_list_at(&list, index, &frame)) {
+            summary_add_kind(&summary, frame.kind, frame.captured_bytes, frame.original_bytes);
+        }
+    }
+    printf("Local capture summary | %zu retained metadata observations\n", list.count);
+    if (list.discarded != 0) {
+        printf("Older observations discarded: %zu\n", list.discarded);
+    }
+    summary_print(stdout, &summary);
+    return 0;
+}
+
 static bool parse_limit(const char *arg, uint64_t *limit)
 {
     uint64_t value = 0;
@@ -92,6 +119,15 @@ int main(int argc, char *argv[])
     if (argc == 2 && strcmp(argv[1], "--help") == 0) {
         usage(stdout);
         return 0;
+    }
+    if (argc >= 2 && strcmp(argv[1], "--capture-summary") == 0) {
+        if (argc != 4 || argv[2][0] == '\0' || argv[2][0] == '-' ||
+            strcmp(argv[3], "--authorized") != 0) {
+            fputs("Wiretap: select one local interface and confirm authorization.\n", stderr);
+            usage(stderr);
+            return 2;
+        }
+        return local_summary(argv[2]);
     }
     for (int index = 1; index < argc; ++index) {
         const char *arg = argv[index];
