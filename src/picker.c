@@ -111,7 +111,8 @@ static bool live_draw(ActiveView *active)
             printf("Bandwidth totals | %zu eligible of %zu kept headers | IP addresses only.\n",
                    active->bandwidth.eligible, active->bandwidth.observed);
             puts("Includes kept packets regardless of the row filter; total bytes, not a rate.");
-            bandwidth_render(stdout, &active->bandwidth, active->bandwidth_order, budget != 0 ? budget : 1u);
+            bandwidth_render(stdout, &active->bandwidth, active->bandwidth_order,
+                             budget != 0 ? budget : 1u, NULL);
         } else {
             puts("Bandwidth unavailable: selected local address scope or memory unavailable.");
         }

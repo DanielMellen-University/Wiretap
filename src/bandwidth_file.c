@@ -11,6 +11,7 @@ static int summarize(const char *path, BandwidthOrder order, const BandwidthLoca
 {
     Capture file;
     Bandwidth summary;
+    BandwidthLabels labels = {0};
     Record record;
     uint32_t bytes = 0;
     bool limited = false;
@@ -42,7 +43,9 @@ static int summarize(const char *path, BandwidthOrder order, const BandwidthLoca
         }
         bytes += record.captured;
         packet = packet_decode(record.data, record.captured, file.linktype);
-        (void)bandwidth_observe(&summary, &packet, record.original);
+        if (bandwidth_observe(&summary, &packet, record.original) && record.captured == record.original) {
+            bandwidth_labels_observe(&labels, &packet);
+        }
     }
     capture_close(&file);
     if (summary.observed == BANDWIDTH_MAX_RECORDS || bytes == BANDWIDTH_SCAN_BYTES) {
@@ -50,7 +53,7 @@ static int summarize(const char *path, BandwidthOrder order, const BandwidthLoca
     }
     printf("Saved capture totals | %zu eligible of %zu records%s\n", summary.eligible, summary.observed,
            limited ? " (scan limit)" : "");
-    bandwidth_render(stdout, &summary, order, BANDWIDTH_RANK_LIMIT);
+    bandwidth_render(stdout, &summary, order, BANDWIDTH_RANK_LIMIT, &labels);
     bandwidth_close(&summary);
     return fflush(stdout) == 0 && !ferror(stdout) ? 0 : 1;
 }

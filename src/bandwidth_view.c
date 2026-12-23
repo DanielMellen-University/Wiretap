@@ -17,7 +17,8 @@ static void print_total(FILE *out, size_t i, const BandwidthTotals *total)
             i + 1u, total->bytes, total->packets, total->packets == 1u ? "packet" : "packets");
 }
 
-void bandwidth_render(FILE *out, const Bandwidth *summary, BandwidthOrder order, size_t limit)
+void bandwidth_render(FILE *out, const Bandwidth *summary, BandwidthOrder order, size_t limit,
+                      const BandwidthLabels *labels)
 {
     const BandwidthHost *hosts[BANDWIDTH_RANK_LIMIT];
     const BandwidthConversation *conversations[BANDWIDTH_RANK_LIMIT];
@@ -28,7 +29,11 @@ void bandwidth_render(FILE *out, const Bandwidth *summary, BandwidthOrder order,
             summary->remote_only ? "remote hosts" : "observed hosts", sort, host_count, summary->host_count);
     for (size_t i = 0; i < host_count; ++i) {
         print_total(out, i, &hosts[i]->total);
+        const char *observed = bandwidth_label(labels, &hosts[i]->address);
         host_address(out, &hosts[i]->address);
+        if (observed != NULL) {
+            fprintf(out, " | observed DNS: %s", observed);
+        }
         fputc('\n', out);
     }
     fprintf(out, "Top conversations by %s | %zu of %zu\n", sort,
