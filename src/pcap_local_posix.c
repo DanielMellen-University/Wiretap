@@ -123,6 +123,29 @@ static const char *stage_error(PcapStage *output, const char *error)
     return error;
 }
 
+static int make_stage_directory(int parent, const char *name)
+{
+    /* The offline save command is single-threaded. A restrictive caller umask
+       must not strand a mode-000 directory that we cannot open for cleanup. */
+    mode_t previous = umask(S_IRWXG | S_IRWXO);
+    int result = mkdirat(parent, name, S_IRWXU);
+    int cause = errno;
+    (void)umask(previous);
+    errno = cause;
+    return result;
+}
+
+static int make_stage_file(int directory)
+{
+    mode_t previous = umask(S_IRWXG | S_IRWXO);
+    int fd = openat(directory, "capture", O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW | O_CLOEXEC,
+        S_IRUSR | S_IWUSR);
+    int cause = errno;
+    (void)umask(previous);
+    errno = cause;
+    return fd;
+}
+
 const char *pcap_stage_open(PcapStage *output, const char *name)
 {
     PosixStage *stage = calloc(1, sizeof *stage);
@@ -157,7 +180,7 @@ const char *pcap_stage_open(PcapStage *output, const char *name)
         if (n < 0 || (size_t)n >= sizeof candidate) {
             break;
         }
-        if (mkdirat(stage->parent, candidate, S_IRWXU) == 0) {
+        if (make_stage_directory(stage->parent, candidate) == 0) {
             for (int j = 0; j <= n; ++j) {
                 stage->stage[j] = candidate[j];
             }
@@ -176,8 +199,7 @@ const char *pcap_stage_open(PcapStage *output, const char *name)
         info.st_uid != geteuid() || (info.st_mode & (S_IRWXG | S_IRWXO)) != 0) {
         return stage_error(output, "Cannot verify the private PCAP staging directory.");
     }
-    fd = openat(stage->directory, "capture", O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW | O_CLOEXEC,
-        S_IRUSR | S_IWUSR);
+    fd = make_stage_file(stage->directory);
     if (fd < 0) {
         return stage_error(output, "Cannot create the staged PCAP file.");
     }

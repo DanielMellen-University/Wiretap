@@ -2,10 +2,11 @@
 import os
 from pathlib import Path
 import struct
+import subprocess
 import tempfile
 import unittest
 
-from check import ethernet, header, ipv4, ipv6, record, run, tcp, udp
+from check import EXE, ethernet, header, ipv4, ipv6, record, run, tcp, udp
 
 
 class PcapCli(unittest.TestCase):
@@ -290,6 +291,18 @@ class PcapCli(unittest.TestCase):
                 self.assertEqual(reopened.returncode, 0, reopened.stderr)
                 self.assertEqual(baseline.stdout, reopened.stdout)
                 self.assertIn("192.0.2.1", reopened.stdout)
+
+    @unittest.skipUnless(os.name == "posix", "POSIX umask")
+    def test_restrictive_umask_does_not_strand_staging_or_an_unreadable_export(self):
+        self.source.write_bytes(header() + record(ethernet(ipv4(udp()))))
+        result = subprocess.run(
+            [EXE, "save", "--authorized", str(self.source), str(self.dest)],
+            capture_output=True, text=True, check=False, timeout=5, umask=0o777,
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(self.dest.stat().st_mode & 0o777, 0o600)
+        self.assertEqual(self.dest.read_bytes(), self.source.read_bytes())
+        self.assert_no_stage()
 
     def test_will_not_replace_a_file_or_the_input(self):
         self.source.write_bytes(header())
