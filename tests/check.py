@@ -426,6 +426,20 @@ class RecordedViewTests(unittest.TestCase):
         for forbidden in ("example.com", "tls.example", "/private", "HTTP GET", "advertised"):
             self.assertNotIn(forbidden, result.stdout)
 
+    def test_only_the_start_of_a_transport_message_can_define_its_protocol(self):
+        dns_like = udp(dns_message(), destination=4321)
+        http_like = tcp(flags=0x18, payload=b"other-data: GET /path HTTP/1.1\r\n")
+        hello_like = tcp(flags=0x18, payload=b"\xff" + tls_hello(tls_host_extension(b"other.example")))
+        packets = [ethernet(ipv4(dns_like)),
+                   ethernet(ipv4(http_like, protocol=6)),
+                   ethernet(ipv4(hello_like, protocol=6))]
+        result = inspect(header() + b"".join(map(record, packets)), "--view-recorded")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("UDP message", result.stdout)
+        self.assertEqual(result.stdout.count("TCP connection"), 2)
+        for hidden in ("asked DNS", "HTTP GET", "other.example"):
+            self.assertNotIn(hidden, result.stdout)
+
     def test_nanos_and_missing_endpoints(self):
         result = inspect(header(nano=True, linktype=12345) +
                          record(b"synthetic", seconds=5, fraction=456789123, original=11),
