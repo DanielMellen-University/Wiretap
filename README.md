@@ -79,6 +79,21 @@ The two endpoints are labeled A and B. Wiretap matches TCP/UDP by IP address and
 
 Without a terminal, use `wiretap --follow-record 3 summaries.pcap` to follow original PCAP packet number 3 with metadata only. Numbers count all records, including packets omitted by the selector. The offline follow modes scan at most the first 4,096 records or 64 MiB of captured data. A scan-limit notice means there might be additional matches later in the file.
 
+## See which hosts and conversations moved the most data
+
+After consenting to existing local capture, press **B** for bandwidth totals and **S** to alternate bytes and packet count. **B** or **Esc** returns to packet rows. This uses kept IP headers from the same three-second / 128-read capture; it does not extend capture, include paused packets, or apply the row filter to its totals. Live labels are numeric IP addresses only. If Wiretap cannot establish the selected interface's local address scope, the live ranking is unavailable instead of guessing.
+
+For a saved PCAP you are authorized to inspect:
+
+~~~sh
+./build/wiretap --bandwidth --local 192.0.2.1 summaries.pcap
+./build/wiretap --bandwidth --packets --local 192.0.2.1 summaries.pcap
+~~~
+
+Set `--local` to a numeric address belonging to the machine you want to count; repeat it to include multiple addresses. With local scope, a packet must join one local and one remote unicast IP to count. Without it, both distinct observed IP endpoints receive the packet's totals, so host rows do not sum to the volume of distinct packets. Conversation numbers count both directions once per packet and use the same TCP, UDP and echo grouping as **Follow**. Values are totals in original record bytes, not rates; malformed transport headers can contribute to a host when its IP header is present, but not to a conversation.
+
+The saved view stops at 4,096 records or 64 MiB of captured bodies. It can annotate an address with an observed direct DNS A or AAAA answer from a complete saved packet; missing, conflicting or unsupported answers leave the numeric address. A label is not verified identity. There are no DNS lookups, payload-text displays, or new capture permissions in this view. Share a synthetic report instead of one with private addresses or names.
+
 ## Short local diagnostic
 
 This mode is optional. Only monitor a local interface you own or are authorized to observe. Use `--capture-summary <local-interface> --authorized`. Choose a single interface name on Linux, or a specific local IPv4 address on Windows. For the interactive picker and packet rows, run Wiretap with no arguments instead.
