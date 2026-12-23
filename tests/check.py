@@ -74,6 +74,10 @@ def dns_message(name=None, kind=1, flags=0x0100, answers=b"", answer_count=0,
             + name + struct.pack("!HH", kind, 1) + answers + authority + extra)
 
 
+def dns_resource(name, data, kind=1, record_class=1):
+    return name + struct.pack("!HHIH", kind, record_class, 60, len(data)) + data
+
+
 def inspect(data, *args):
     with tempfile.TemporaryDirectory() as directory:
         path = Path(directory) / "offline capture.pcap"
@@ -221,6 +225,16 @@ class RecordedViewTests(unittest.TestCase):
         self.assertNotIn("secret", result.stdout)
         self.assertNotIn("asked DNS", result.stdout)
         self.assertEqual(result.stdout.count("The sender sent a UDP message"), 2)
+
+    def test_saved_dns_answer_is_counted_without_printing_record_data(self):
+        answer = dns_resource(dns_wire_name(b"example", b"com"), b"not displayed", kind=16)
+        response = dns_message(flags=0x8180, answers=answer, answer_count=1)
+        packets = [ethernet(ipv4(udp(data, source=53))) for data in (response, response[:-1])]
+        result = inspect(header() + b"".join(map(record, packets)), "--view-recorded")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(result.stdout.count("A DNS server returned 1 answer for example.com."), 1)
+        self.assertIn("The sender sent a UDP message", result.stdout)
+        self.assertNotIn("not displayed", result.stdout)
 
     def test_nanos_and_missing_endpoints(self):
         result = inspect(header(nano=True, linktype=12345) +
