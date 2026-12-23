@@ -3,6 +3,10 @@
 #include <stdio.h>
 #include <string.h>
 
+#if defined(__linux__)
+#include <net/if_arp.h>
+#endif
+
 typedef struct {
     unsigned calls;
     bool correct;
@@ -39,8 +43,26 @@ static int verify_capture_and_list(const char *path)
             return 2;
         }
         live_observe(&list, record.data, record.captured, record.original, capture.linktype);
+#if defined(__linux__)
+        /* Even a valid-looking Ethernet fixture must not render on a non-Ethernet socket. */
+        if (live_linux_deliver(NULL, &hooks, index + 1u, record.data, record.captured,
+                record.original, ARPHRD_ETHER, ARPHRD_NONE) ||
+            live_linux_deliver(NULL, &hooks, index + 1u, record.data, record.captured,
+                record.original, ARPHRD_NONE, ARPHRD_NONE) ||
+            fixture.calls != index) {
+            capture_close(&capture);
+            return 8;
+        }
+        unsigned kind = index % 2u == 0 ? ARPHRD_ETHER : ARPHRD_LOOPBACK;
+        if (!live_linux_deliver(NULL, &hooks, index + 1u, record.data, record.captured,
+                record.original, kind, kind)) {
+            capture_close(&capture);
+            return 9;
+        }
+#else
         live_deliver(NULL, &hooks, index + 1u, record.data, record.captured,
                      record.original, capture.linktype);
+#endif
     }
     capture_close(&capture);
     if (!fixture.correct || fixture.calls != FRAME_LIST_CAPACITY + 3u) {

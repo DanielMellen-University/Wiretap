@@ -1,8 +1,13 @@
 cmake_minimum_required(VERSION 3.20)
 project(Wiretap VERSION 0.1.0 LANGUAGES C)
 
+set(wiretap_linux_framing "")
+if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+    set(wiretap_linux_framing src/linux_framing.c)
+endif()
+
 set(wiretap_ui_sources src/main.c src/capture.c src/packet.c src/summary.c src/frame_list.c
-    src/live.c src/interfaces.c src/linux_framing.c src/view.c src/terminal.c src/picker.c)
+    src/live.c src/interfaces.c ${wiretap_linux_framing} src/view.c src/terminal.c src/picker.c)
 add_executable(wiretap ${wiretap_ui_sources} src/live_linux.c src/live_windows.c)
 function(wiretap_strict target)
     set_target_properties(${target} PROPERTIES C_STANDARD 11 C_STANDARD_REQUIRED YES C_EXTENSIONS NO)
@@ -22,11 +27,11 @@ include(CTest)
 if(BUILD_TESTING)
     find_package(Python3 REQUIRED COMPONENTS Interpreter)
     add_executable(wiretap-frame-list-test tests/frame_list_test.c
-        src/frame_list.c src/capture.c src/live.c src/packet.c src/summary.c)
+        src/frame_list.c src/capture.c src/live.c src/packet.c src/summary.c ${wiretap_linux_framing})
     target_include_directories(wiretap-frame-list-test PRIVATE src)
     target_compile_definitions(wiretap-frame-list-test PRIVATE WIRETAP_TEST_ONLY)
     wiretap_strict(wiretap-frame-list-test)
-    add_executable(wiretap-interfaces-test tests/interfaces_test.c src/interfaces.c src/linux_framing.c)
+    add_executable(wiretap-interfaces-test tests/interfaces_test.c src/interfaces.c ${wiretap_linux_framing})
     target_include_directories(wiretap-interfaces-test PRIVATE src)
     wiretap_strict(wiretap-interfaces-test)
     if(WIN32)

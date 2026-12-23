@@ -27,6 +27,11 @@ void live_deliver(FrameList *list, const LiveHooks *hooks, uint64_t elapsed_ms,
                   const uint8_t *bytes, uint32_t captured, uint32_t original,
                   uint32_t linktype);
 
+#if defined(__linux__)
+bool live_linux_deliver(FrameList *list, const LiveHooks *hooks, uint64_t elapsed_ms,
+                        const uint8_t *bytes, uint32_t captured, uint32_t original,
+                        unsigned interface_type, unsigned packet_type);
+#endif
 void live_observe(FrameList *list, const uint8_t *bytes, uint32_t captured,
                   uint32_t original, uint32_t linktype);
 const char *live_platform_capture(const char *selector, FrameList *list);

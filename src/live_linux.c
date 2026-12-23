@@ -116,8 +116,7 @@ const char *live_platform_capture_to(const char *selector, FrameList *list,
         ++read_count;
         /* Fail closed on incomplete or changed framing before the packet parser. */
         if (address_size < offsetof(struct sockaddr_ll, sll_addr) ||
-            received.sll_family != AF_PACKET || received.sll_ifindex != (int)index ||
-            !linux_frame_matches(hardware_type, (unsigned)received.sll_hatype)) {
+            received.sll_family != AF_PACKET || received.sll_ifindex != (int)index) {
             continue;
         }
         /* Never request promiscuous membership or describe other hosts' frames. */
@@ -134,8 +133,9 @@ const char *live_platform_capture_to(const char *selector, FrameList *list,
             break;
         }
         size = (uint32_t)read_bytes;
-        live_deliver(list, hooks, (uint64_t)(now - started), data,
-                     size > sizeof data ? (uint32_t)sizeof data : size, size, 1);
+        (void)live_linux_deliver(list, hooks, (uint64_t)(now - started), data,
+            size > sizeof data ? (uint32_t)sizeof data : size, size,
+            hardware_type, (unsigned)received.sll_hatype);
     }
     (void)close(fd);
     return error;
