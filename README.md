@@ -42,11 +42,15 @@ Run `./build/wiretap` in a Linux terminal (`.\build\Release\wiretap.exe` in a Wi
 
 1. Use Up/Down to pick a row and Enter to select it. This does not start capture.
 2. Press Y only if you own the local interface or have permission to observe it. Q cancels.
-3. Each new row shows elapsed time, sender, receiver, protocol, original packet length, and a short header summary. Space pauses the visible view; Space again resumes. Packets during a pause are skipped, not queued for display. Q or Ctrl+C stops.
+3. Each row shows elapsed time, endpoints, protocol, packet length, and a short header summary. Press **/** to type a filter, **Enter** to apply, and **Esc** to clear it. **Space** pauses or resumes; paused packets are not kept. **Q** (outside the filter bar) or **Ctrl+C** exits.
 
 Use `wiretap --list-interfaces` for a numbered text list or `wiretap --interface 2` to jump to the consent prompt for row 2. Exact interface labels also work when unique; use numbers if a name matches multiple entries. `--interface 2 --authorized` explicitly confirms permission when launching in a terminal. `--pick-interface` is a preview-only picker that never captures.
 
-Live rows are allowed only in an interactive terminal, never with redirected input or output. They show addresses and other header metadata, not application payloads. Wiretap does not save or send live rows; your terminal scrollback can still contain what you saw. Sessions stop after three seconds or 128 reads. Linux accepts one interface with verified Ethernet-compatible framing, including loopback. IP-only tunnels and interfaces whose framing cannot be verified are not selectable. Windows uses one local IPv4 address, so adapters without a usable IPv4 address are not selectable.
+Try `dns`, `tcp`, `192.168.1.5`, `2001:db8::1`, or `port 443`. Spaces combine conditions, so `tcp port 443` requires both; addresses and ports match either endpoint. `udp`, `icmp`, `icmpv6`, `ipv4`, and `ipv6` also work. `dns` matches TCP or UDP on conventional port 53 from header metadata, not decoded contents. An invalid edit keeps the previous filter and shows an example.
+
+The filter updates the recent rows and new arrivals. Capture still stops after three seconds or 128 reads, whichever comes first. For up to 15 seconds after capture stops you can filter the recent list without reading any more packets. The terminal view keeps at most 16 header summaries in memory while it is open, including rows not shown by the current filter so Esc can restore them. It does not store application bytes, save or send these rows, or permit redirected live input or output. Terminal recording software can still observe what you see.
+
+Linux accepts one interface with verified Ethernet-compatible framing, including loopback. IP-only tunnels and interfaces whose framing cannot be verified are not selectable. Windows uses one local IPv4 address; use a terminal that supports screen updates, such as Windows Terminal.
 
 If capture is denied and you are authorized, use `sudo ./build/wiretap` on Linux, or open **Windows Terminal → Run as administrator** and run `.\build\Release\wiretap.exe` from the repo folder. Wiretap never elevates itself.
 
@@ -71,4 +75,4 @@ This mode is optional. Only monitor a local interface you own or are authorized 
 
 The [Linux packet socket](https://man7.org/linux/man-pages/man7/packet.7.html) and [Windows IP-level receive mode](https://learn.microsoft.com/en-us/windows/win32/winsock/sio-rcvall) require OS permission. Wiretap does not elevate itself, transmit packets, or request promiscuous reception. It stops after three seconds or 128 reads, retains at most 64 metadata observations, and prints aggregate counts only. It does not save frames or retain payloads. Linux keeps ordinary inbound-to-host and outbound observations; Windows keeps IPv4 packets whose source or destination is the selected local address. If permission is unavailable, the sample file and offline preview do not need it.
 
-CI exercises every summary with synthetic saved frames, including truncated captures, malformed message lengths and a check that the live row renderer stays header-only. The Linux fixture also checks that unknown and mismatched frame types never reach the row renderer. CI does not open a live socket.
+CI exercises every summary with synthetic saved frames, including truncated captures, malformed message lengths and a check that the live row renderer stays header-only. Linux fixtures also exercise consent, filtering retained and newly arriving synthetic rows, clearing, pause, and review in a terminal without opening a socket. Unknown and mismatched frame types do not reach the renderer.
