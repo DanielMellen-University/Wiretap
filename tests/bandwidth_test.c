@@ -42,6 +42,37 @@ static int host_counts(void)
     return 0;
 }
 
+static int conversation_counts(void)
+{
+    static const uint8_t a[4] = {192, 0, 2, 1};
+    static const uint8_t b[4] = {198, 51, 100, 10};
+    Bandwidth summary;
+    Packet packet = {0};
+    packet.family = 4;
+    packet.source_ip = a;
+    packet.destination_ip = b;
+    packet.ip_protocol = 6;
+    packet.has_ports = true;
+    packet.source_port = 12340;
+    packet.destination_port = 443;
+    CHECK(bandwidth_open(&summary, 4, NULL));
+    CHECK(bandwidth_observe(&summary, &packet, 120));
+    packet.source_ip = b;
+    packet.destination_ip = a;
+    packet.source_port = 443;
+    packet.destination_port = 12340;
+    CHECK(bandwidth_observe(&summary, &packet, 50));
+    packet.ip_protocol = 17;
+    CHECK(bandwidth_observe(&summary, &packet, 100));
+    packet.fragmented = true;
+    CHECK(bandwidth_observe(&summary, &packet, 100));
+    CHECK(summary.conversation_count == 2 && summary.eligible == 4);
+    CHECK(summary.conversations[0].total.packets == 2 && summary.conversations[0].total.bytes == 170);
+    CHECK(summary.conversations[1].total.packets == 1 && summary.conversations[1].total.bytes == 100);
+    bandwidth_close(&summary);
+    return 0;
+}
+
 int main(void)
 {
     uint8_t address[16] = {192, 0, 2, 1};
@@ -63,6 +94,6 @@ int main(void)
         CHECK(bandwidth_add_local(&locals, &candidate));
     }
     CHECK(!bandwidth_add_local(&locals, &v6) && locals.count == BANDWIDTH_LOCAL_LIMIT);
-    CHECK(host_counts() == 0);
+    CHECK(host_counts() == 0 && conversation_counts() == 0);
     return 0;
 }

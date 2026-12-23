@@ -50,7 +50,9 @@ bool bandwidth_open(Bandwidth *summary, size_t limit, const BandwidthLocals *loc
         return false;
     }
     summary->hosts = calloc(limit * 2u, sizeof summary->hosts[0]);
-    if (summary->hosts == NULL) {
+    summary->conversations = calloc(limit, sizeof summary->conversations[0]);
+    if (summary->hosts == NULL || summary->conversations == NULL) {
+        bandwidth_close(summary);
         return false;
     }
     summary->record_limit = limit;
@@ -64,6 +66,7 @@ bool bandwidth_open(Bandwidth *summary, size_t limit, const BandwidthLocals *loc
 void bandwidth_close(Bandwidth *summary)
 {
     free(summary->hosts);
+    free(summary->conversations);
     *summary = (Bandwidth){0};
 }
 
@@ -88,6 +91,25 @@ static void count_host(Bandwidth *summary, const BandwidthAddress *address, uint
     }
     summary->hosts[i].total.bytes += bytes;
     ++summary->hosts[i].total.packets;
+}
+
+static void count_conversation(Bandwidth *summary, const Packet *packet, uint32_t bytes)
+{
+    ConversationKey key;
+    bool from_a;
+    size_t i = 0;
+    if (!conversation_key(packet, &key, &from_a)) {
+        return;
+    }
+    while (i < summary->conversation_count && !conversation_equal(&summary->conversations[i].key, &key)) {
+        ++i;
+    }
+    if (i == summary->conversation_count) {
+        summary->conversations[i].key = key;
+        ++summary->conversation_count;
+    }
+    summary->conversations[i].total.bytes += bytes;
+    ++summary->conversations[i].total.packets;
 }
 
 bool bandwidth_observe(Bandwidth *summary, const Packet *packet, uint32_t original)
@@ -118,6 +140,7 @@ bool bandwidth_observe(Bandwidth *summary, const Packet *packet, uint32_t origin
             count_host(summary, &destination, original);
         }
     }
+    count_conversation(summary, packet, original);
     ++summary->eligible;
     return true;
 }

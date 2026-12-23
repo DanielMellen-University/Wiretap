@@ -26,7 +26,14 @@ typedef struct {
 } BandwidthHost;
 
 typedef struct {
+    ConversationKey key;
+    BandwidthTotals total;
+} BandwidthConversation;
+
+typedef struct {
     BandwidthHost *hosts;
+    BandwidthConversation *conversations;
+    size_t conversation_count;
     size_t host_count;
     size_t record_limit;
     size_t observed;
