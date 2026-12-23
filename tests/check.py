@@ -7,6 +7,7 @@ import tempfile
 import unittest
 
 EXE = str(Path(sys.argv.pop(1)).resolve())
+LIST_TEST = str(Path(sys.argv.pop(1)).resolve()) if len(sys.argv) > 1 else None
 
 
 def run(*args):
@@ -380,6 +381,17 @@ class CaptureTests(unittest.TestCase):
                 self.assertIn(family, result.stdout)
                 self.assertIn("UDP 41000 -> 4321", result.stdout)
                 self.assertNotIn("Ethernet", result.stdout)
+
+
+    @unittest.skipUnless(LIST_TEST, "frame-list executable was not provided")
+    def test_frame_list_capacity_order_and_overflow_from_pcap(self):
+        blob = header() + b"".join(record(b"", original=i) for i in range(67))
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "buffer.pcap"
+            path.write_bytes(blob)
+            result = subprocess.run([LIST_TEST, str(path)], capture_output=True,
+                                    text=True, timeout=5)
+        self.assertEqual(result.returncode, 0, result.stderr)
 
 
 if __name__ == "__main__":
