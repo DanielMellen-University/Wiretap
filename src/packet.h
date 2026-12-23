@@ -19,6 +19,10 @@ typedef struct {
     uint8_t ip_protocol;
     bool fragmented;
     bool later_fragment;
+    const char *transport_name;
+    bool has_ports;
+    uint16_t source_port;
+    uint16_t destination_port;
 } Packet;
 
 Packet packet_decode(const uint8_t *data, size_t length, uint32_t linktype);

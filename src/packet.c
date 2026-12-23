@@ -5,6 +5,34 @@ static uint16_t big16(const uint8_t *bytes)
     return (uint16_t)((uint16_t)(bytes[0] << 8) | (uint16_t)bytes[1]);
 }
 
+static void decode_transport(Packet *packet, const uint8_t *data,
+                             size_t available, size_t declared)
+{
+    uint16_t length;
+    if (packet->ip_protocol != 17) {
+        return;
+    }
+    packet->transport_name = "UDP";
+    if (packet->later_fragment) {
+        return;
+    }
+    if (available < 8) {
+        packet->note = "truncated UDP header";
+        return;
+    }
+    length = big16(data + 4);
+    if (length < 8 || (!packet->fragmented && length > declared)) {
+        packet->note = "invalid UDP length";
+        return;
+    }
+    packet->has_ports = true;
+    packet->source_port = big16(data);
+    packet->destination_port = big16(data + 2);
+    if (!packet->fragmented && available < length) {
+        packet->note = "truncated UDP datagram";
+    }
+}
+
 static void decode_ipv4(Packet *packet, const uint8_t *data, size_t length)
 {
     size_t header_bytes;
@@ -35,6 +63,10 @@ static void decode_ipv4(Packet *packet, const uint8_t *data, size_t length)
     if (length < total_bytes) {
         packet->note = "truncated IPv4 packet";
     }
+    if (total_bytes > header_bytes) {
+        size_t available = (length < total_bytes ? length : total_bytes) - header_bytes;
+        decode_transport(packet, data + header_bytes, available, total_bytes - header_bytes);
+    }
 }
 
 static void decode_ipv6(Packet *packet, const uint8_t *data, size_t length)
@@ -51,8 +83,15 @@ static void decode_ipv6(Packet *packet, const uint8_t *data, size_t length)
     packet->source_ip = data + 8;
     packet->destination_ip = data + 24;
     packet->ip_protocol = data[6];
-    if (length - 40 < big16(data + 4)) {
+    size_t declared = big16(data + 4);
+    size_t available = length - 40;
+    if (available < declared) {
         packet->note = "truncated IPv6 packet";
+    } else {
+        available = declared;
+    }
+    if (declared != 0) {
+        decode_transport(packet, data + 40, available, declared);
     }
 }
 
@@ -136,7 +175,15 @@ void packet_print(FILE *out, const Packet *packet)
         print_ip(out, packet->source_ip);
         fputs(" -> ", out);
         print_ip(out, packet->destination_ip);
-        fprintf(out, " | IP protocol %u", (unsigned)packet->ip_protocol);
+        if (packet->transport_name != NULL) {
+            fprintf(out, " | %s", packet->transport_name);
+        } else {
+            fprintf(out, " | IP protocol %u", (unsigned)packet->ip_protocol);
+        }
+        if (packet->has_ports) {
+            fprintf(out, " %u -> %u", (unsigned)packet->source_port,
+                (unsigned)packet->destination_port);
+        }
         if (packet->fragmented) {
             fputs(" | fragment", out);
         }

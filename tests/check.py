@@ -51,6 +51,12 @@ def ipv6(payload=b"", protocol=17, length=None):
     ) + payload
 
 
+def udp(payload=b"", length=None):
+    if length is None:
+        length = 8 + len(payload)
+    return struct.pack("!HHHH", 41000, 4321, length, 0) + payload
+
+
 def inspect(data, *args):
     with tempfile.TemporaryDirectory() as directory:
         path = Path(directory) / "offline capture.pcap"
@@ -194,7 +200,7 @@ class CaptureTests(unittest.TestCase):
         for packet, label in ((bytes(19), "truncated IPv4 header"),
                               (ipv4(total=19), "invalid IPv4 header"),
                               (ipv4(options=bytes(4))[:-1], "truncated IPv4 options"),
-                              (ipv4(total=24), "truncated IPv4 packet")):
+                              (ipv4(total=24, protocol=253), "truncated IPv4 packet")):
             with self.subTest(label=label):
                 result = inspect(header() + record(ethernet(packet)))
                 self.assertEqual(result.returncode, 0, result.stderr)
@@ -210,10 +216,32 @@ class CaptureTests(unittest.TestCase):
     def test_explains_invalid_and_short_ipv6_headers(self):
         for packet, label in ((bytes(39), "truncated IPv6 header"),
                               (bytes(40), "invalid IPv6 header"),
-                              (ipv6(length=8), "truncated IPv6 packet")):
+                              (ipv6(length=8, protocol=253), "truncated IPv6 packet")):
             with self.subTest(label=label):
                 result = inspect(header() + record(ethernet(packet, 0x86DD)))
                 self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertIn(label, result.stdout)
+
+
+    def test_shows_udp_ports_without_payload(self):
+        payload = udp(b"synthetic marker")
+        for frame in (ethernet(ipv4(payload)), ethernet(ipv6(payload), 0x86DD)):
+            result = inspect(header() + record(frame))
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertIn("UDP 41000 -> 4321", result.stdout)
+            self.assertNotIn("synthetic marker", result.stdout)
+
+    def test_respects_ip_boundaries_and_later_fragments(self):
+        for payload in (ipv4(udp(), fragments=1), ipv4(udp(), total=20)):
+            result = inspect(header() + record(ethernet(payload)))
+            self.assertNotIn("41000 -> 4321", result.stdout)
+
+    def test_explains_udp_header_and_length_issues(self):
+        for payload, label in ((udp()[:7], "truncated UDP header"),
+                               (udp(length=7), "invalid UDP length"),
+                               (udp(length=12), "invalid UDP length")):
+            with self.subTest(label=label):
+                result = inspect(header() + record(ethernet(ipv4(payload))))
                 self.assertIn(label, result.stdout)
 
 
