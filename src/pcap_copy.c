@@ -7,7 +7,7 @@ PcapCopyResult pcap_copy(Capture *source, FILE *stage, PcapScan *scan)
     Record record;
     pcap_scan_start(scan);
     if (!pcap_can_export(source)) {
-        result.error = "This classic PCAP link type or header flag cannot be exported.";
+        result.error = "Unsupported export link type, header flags, or snapshot above 256 KiB.";
         return result;
     }
     if (!pcap_write_header(stage, source)) {
@@ -25,6 +25,9 @@ PcapCopyResult pcap_copy(Capture *source, FILE *stage, PcapScan *scan)
         } else if (next == CAPTURE_NEXT_ERROR) {
             result.record = scan->records + 1u;
             result.error = error;
+        } else if (record.original > PCAP_EXPORT_ORIGINAL) {
+            result.record = scan->records;
+            result.error = "Original packet length exceeds the 128 MiB interoperability limit.";
         } else if (!pcap_write_record(stage, &record)) {
             result.record = scan->records;
             result.error = "Cannot write the staged PCAP packet.";

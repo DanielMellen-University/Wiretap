@@ -33,7 +33,7 @@ static int save_selected(const char *input, const char *destination)
     }
     if (!pcap_can_export(&source)) {
         capture_close(&source);
-        fputs("Wiretap: This classic PCAP link type or header flag cannot be exported.\n", stderr);
+        fputs("Wiretap: Unsupported export link type, header flags, or snapshot above 256 KiB.\n", stderr);
         return 1;
     }
     error = pcap_stage_open(&stage, destination);

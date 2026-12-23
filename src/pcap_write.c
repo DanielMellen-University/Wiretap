@@ -11,7 +11,8 @@ static void little32(uint8_t bytes[4], uint32_t value)
 bool pcap_can_export(const Capture *source)
 {
     uint32_t linktype = source->linktype & UINT32_C(0xffff);
-    if (source->snaplen == 0 || (source->linktype & UINT32_C(0x0bff0000)) != 0) {
+    if (source->snaplen == 0 || source->snaplen > PCAP_EXPORT_SNAPLEN ||
+        (source->linktype & UINT32_C(0x0bff0000)) != 0) {
         return false; /* PCAP 2.4: reserved fields and R are zero. */
     }
     if ((source->linktype & UINT32_C(0xf0000000)) != 0 &&

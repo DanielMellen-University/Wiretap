@@ -114,6 +114,20 @@ class PcapCli(unittest.TestCase):
         for text in ("fixture-only-target", "not-displayed", "fixture body"):
             self.assertNotIn(text, result.stdout + result.stderr)
 
+    def test_rejects_analyzer_incompatible_sizes_without_leaving_a_copy(self):
+        for fixture, diagnostic in (
+                (header(snaplen=256 * 1024 + 1), "snapshot above 256 KiB"),
+                (header() + record(b"a", original=128 * 1024 * 1024 + 1), "128 MiB"),
+                (header(linktype=147), "link type"),
+                (header(linktype=0x08000001), "header flags")):
+            with self.subTest(diagnostic=diagnostic):
+                self.source.write_bytes(fixture)
+                result = self.save()
+                self.assertEqual(result.returncode, 1, result.stderr)
+                self.assertIn(diagnostic, result.stderr)
+                self.assertFalse(self.dest.exists())
+                self.assert_no_stage()
+
     def test_will_not_replace_a_file_or_the_input(self):
         self.source.write_bytes(header())
         self.dest.write_bytes(b"existing fixture")
