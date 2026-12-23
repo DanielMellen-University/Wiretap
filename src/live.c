@@ -23,10 +23,17 @@ void live_observe(FrameList *list, const uint8_t *bytes, uint32_t captured,
 }
 
 #if defined(WIRETAP_TEST_ONLY) || (!defined(__linux__) && !defined(_WIN32))
-const char *live_platform_capture(const char *selector, FrameList *list)
+const char *live_platform_capture_to(const char *selector, FrameList *list,
+                                     const LiveHooks *hooks)
 {
     (void)selector;
     (void)list;
+    (void)hooks;
     return "Local capture is available on Linux and Windows only; try an offline PCAP.";
+}
+
+const char *live_platform_capture(const char *selector, FrameList *list)
+{
+    return live_platform_capture_to(selector, list, NULL);
 }
 #endif

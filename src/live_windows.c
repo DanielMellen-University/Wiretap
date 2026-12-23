@@ -11,7 +11,8 @@
 #include <windows.h>
 #include <string.h>
 
-const char *live_platform_capture(const char *selector, FrameList *list)
+const char *live_platform_capture_to(const char *selector, FrameList *list,
+                                     const LiveHooks *hooks)
 {
     WSADATA winsock;
     struct sockaddr_in binding = {0};
@@ -65,6 +66,7 @@ const char *live_platform_capture(const char *selector, FrameList *list)
     started = GetTickCount64();
     for (unsigned read_count = 0; read_count < LIVE_READ_LIMIT;) {
         ULONGLONG elapsed = GetTickCount64() - started;
+        unsigned timeout_ms;
         struct timeval timeout;
         fd_set sockets;
         int ready;
@@ -73,12 +75,24 @@ const char *live_platform_capture(const char *selector, FrameList *list)
         if (elapsed >= LIVE_WINDOW_MS) {
             break;
         }
-        timeout.tv_sec = (long)((LIVE_WINDOW_MS - elapsed) / 1000u);
-        timeout.tv_usec = (long)((LIVE_WINDOW_MS - elapsed) % 1000u * 1000u);
+        timeout_ms = LIVE_WINDOW_MS - (unsigned)elapsed;
+        if (hooks != NULL && hooks->poll != NULL) {
+            if (!hooks->poll(hooks->state)) {
+                break;
+            }
+            if (timeout_ms > LIVE_CONTROL_POLL_MS) {
+                timeout_ms = LIVE_CONTROL_POLL_MS;
+            }
+        }
+        timeout.tv_sec = (long)(timeout_ms / 1000u);
+        timeout.tv_usec = (long)(timeout_ms % 1000u * 1000u);
         FD_ZERO(&sockets);
         FD_SET(handle, &sockets);
         ready = select(0, &sockets, NULL, NULL, &timeout);
         if (ready == 0) {
+            if (hooks != NULL && hooks->poll != NULL) {
+                continue;
+            }
             break;
         }
         if (ready == SOCKET_ERROR) {
@@ -100,7 +114,11 @@ const char *live_platform_capture(const char *selector, FrameList *list)
              memcmp(data + 16, &binding.sin_addr, 4) != 0)) {
             continue;
         }
-        live_observe(list, data, (uint32_t)size, (uint32_t)size, 228);
+        elapsed = GetTickCount64() - started;
+        if (elapsed >= LIVE_WINDOW_MS) {
+            break;
+        }
+        live_deliver(list, hooks, (uint64_t)elapsed, data, (uint32_t)size, (uint32_t)size, 228);
     }
     capture_mode = RCVALL_OFF;
     (void)WSAIoctl(handle, SIO_RCVALL, &capture_mode, (DWORD)sizeof capture_mode,
@@ -109,5 +127,10 @@ done:
     (void)closesocket(handle);
     (void)WSACleanup();
     return error;
+}
+
+const char *live_platform_capture(const char *selector, FrameList *list)
+{
+    return live_platform_capture_to(selector, list, NULL);
 }
 #endif
