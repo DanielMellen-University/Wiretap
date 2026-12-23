@@ -1,4 +1,5 @@
 #include "live.h"
+#include "linux_framing.h"
 
 void live_deliver(FrameList *list, const LiveHooks *hooks, uint64_t elapsed_ms,
                   const uint8_t *bytes, uint32_t captured, uint32_t original,
@@ -15,6 +16,19 @@ void live_deliver(FrameList *list, const LiveHooks *hooks, uint64_t elapsed_ms,
         hooks->row(hooks->state, elapsed_ms, &packet, captured, original);
     }
 }
+
+#if defined(__linux__)
+bool live_linux_deliver(FrameList *list, const LiveHooks *hooks, uint64_t elapsed_ms,
+                        const uint8_t *bytes, uint32_t captured, uint32_t original,
+                        unsigned interface_type, unsigned packet_type)
+{
+    if (!linux_frame_matches(interface_type, packet_type)) {
+        return false;
+    }
+    live_deliver(list, hooks, elapsed_ms, bytes, captured, original, 1);
+    return true;
+}
+#endif
 
 void live_observe(FrameList *list, const uint8_t *bytes, uint32_t captured,
                   uint32_t original, uint32_t linktype)

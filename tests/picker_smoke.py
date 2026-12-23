@@ -13,12 +13,6 @@ EXE = str(Path(sys.argv.pop(1)).resolve())
 
 
 class PickerSmoke(unittest.TestCase):
-    def setUp(self):
-        result = subprocess.run([EXE, "--list-interfaces"], capture_output=True,
-                                text=True, check=False, timeout=5)
-        if result.returncode != 0 or "No network interfaces found." in result.stdout:
-            self.skipTest("Network adapter inventory is unavailable on this runner")
-
     def exercise(self, final_key):
         master, slave = pty.openpty()
         process = None
@@ -46,9 +40,10 @@ class PickerSmoke(unittest.TestCase):
             slave = None
             expect(b"> ")
             self.assertIn(b"Selecting does not start capture", transcript)
+            self.assertIn(b"> 1. Ethernet (eth-test)", transcript)
             offset = len(transcript)
             os.write(master, b"\x1b[B")
-            expect(b"> ", offset)
+            expect(b"> 2. Loopback (lo)", offset)
             os.write(master, b"\r")
             expect(b"Press Y to confirm permission and start")
             self.assertNotIn(b"Local view:", transcript)

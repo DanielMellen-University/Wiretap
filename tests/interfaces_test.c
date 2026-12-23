@@ -1,4 +1,9 @@
 #include "interfaces.h"
+#include "linux_framing.h"
+
+#if defined(__linux__)
+#include <net/if_arp.h>
+#endif
 
 #include <string.h>
 
@@ -33,6 +38,19 @@ int main(void)
     CHECK(strcmp(parsed.entries[1].kind, "Wi-Fi") == 0);
     CHECK(strcmp(parsed.entries[2].kind, "Ethernet") == 0);
     CHECK(strcmp(parsed.entries[2].name, "eth1") == 0);
+    CHECK(!parsed.entries[0].capturable && !parsed.entries[1].capturable &&
+          !parsed.entries[2].capturable);
+#if defined(__linux__)
+    CHECK(linux_ethernet_framing(ARPHRD_ETHER));
+    CHECK(linux_ethernet_framing(ARPHRD_LOOPBACK));
+    CHECK(!linux_ethernet_framing(ARPHRD_NONE));
+    CHECK(!linux_ethernet_framing(ARPHRD_TUNNEL));
+    CHECK(linux_frame_matches(ARPHRD_ETHER, ARPHRD_ETHER));
+    CHECK(linux_frame_matches(ARPHRD_LOOPBACK, ARPHRD_LOOPBACK));
+    CHECK(!linux_frame_matches(ARPHRD_ETHER, ARPHRD_NONE));
+    CHECK(!linux_frame_matches(ARPHRD_NONE, ARPHRD_NONE));
+    CHECK(!linux_frame_matches(ARPHRD_LOOPBACK, ARPHRD_ETHER));
+#endif
     interfaces_sort(&list);
     CHECK(strcmp(list.entries[0].selector, "10.0.0.1") == 0);
     CHECK(strcmp(list.entries[1].selector, "10.0.0.2") == 0);
