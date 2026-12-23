@@ -65,5 +65,25 @@ int main(void)
     frame[20] = 3;
     packet = packet_decode(frame, 28, 228);
     CHECK(!conversation_key(&packet, &different, &from_a));
+    {
+        uint8_t v6[48] = {0x60};
+        v6[5] = 8;
+        v6[6] = 58;
+        v6[8] = v6[24] = 0x20;
+        v6[23] = 2;
+        v6[39] = 1;
+        v6[40] = 128;
+        v6[44] = 0x12;
+        v6[45] = 0x34;
+        packet = packet_decode(v6, sizeof v6, 229);
+        CHECK(conversation_key(&packet, &request, &from_a) && !from_a);
+        CHECK(request.family == 6 && request.echo_id == 0x1234);
+        v6[23] = 1;
+        v6[39] = 2;
+        v6[40] = 129;
+        packet = packet_decode(v6, sizeof v6, 229);
+        CHECK(conversation_key(&packet, &reply, &from_a) && from_a);
+        CHECK(conversation_equal(&request, &reply));
+    }
     return 0;
 }
