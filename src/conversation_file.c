@@ -87,3 +87,51 @@ const ConversationEvent *conversation_record(const ConversationFile *index, uint
     }
     return NULL;
 }
+
+bool conversation_read_previews(const char *path, const ConversationFile *index,
+                                const ConversationEvent *const *events, size_t count,
+                                ConversationText *previews)
+{
+    Capture file;
+    Record record;
+    const char *error;
+    uint32_t bytes = 0;
+    size_t found = 0;
+    if (count == 0 || count > CONVERSATION_DISPLAY_ROWS || !regular_file(path) ||
+        capture_open(&file, path) != NULL) {
+        return false;
+    }
+    if (file.nanoseconds != index->nanoseconds) {
+        capture_close(&file);
+        return false;
+    }
+    for (uint32_t ordinal = 1; ordinal <= index->scanned && found < count; ++ordinal) {
+        if (capture_next(&file, &record, &error) != CAPTURE_NEXT_OK ||
+            record.captured > CONVERSATION_BYTES - bytes) {
+            break;
+        }
+        bytes += record.captured;
+        for (size_t i = 0; i < count; ++i) {
+            const ConversationEvent *expected = events[i];
+            if (expected->ordinal == ordinal) {
+                ConversationKey current;
+                bool from_a;
+                Packet packet = packet_decode(record.data, record.captured, file.linktype);
+                if (expected->seconds != record.seconds || expected->fraction != record.fraction ||
+                    expected->original != record.original || !conversation_key(&packet, &current, &from_a) ||
+                    from_a != expected->from_a || !conversation_equal(&current, &expected->key)) {
+                    capture_close(&file);
+                    return false;
+                }
+                previews[i].line[0] = '\0';
+                if (record.captured == record.original) {
+                    conversation_text(&packet, &previews[i]);
+                }
+                ++found;
+                break;
+            }
+        }
+    }
+    capture_close(&file);
+    return found == count;
+}
