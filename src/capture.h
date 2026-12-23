@@ -36,6 +36,8 @@ CaptureNext capture_next_bounded(Capture *capture, Record *record, const char **
 CaptureNext capture_next(Capture *capture, Record *record, const char **error);
 const char *capture_open(Capture *capture, const char *path);
 const char *capture_open_saved(Capture *capture, const char *path);
+/* Takes ownership of the already-validated regular file, even on error. */
+const char *capture_open_stream(Capture *capture, FILE *file);
 const char *capture_reset(Capture *capture);
 void capture_discard_bytes(Capture *capture);
 void capture_close(Capture *capture);

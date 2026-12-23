@@ -5,6 +5,7 @@
 #include <windows.h>
 #include <fcntl.h>
 #include <io.h>
+#include <stdint.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -37,7 +38,7 @@ static bool pin_directory(WindowsPath *path, const char *name)
 {
     /* Use the literal component, never a reparse target. With no delete sharing,
        already verified directories cannot be renamed until the operation ends. */
-    HANDLE handle = CreateFileA(name, FILE_READ_ATTRIBUTES, FILE_SHARE_READ | FILE_SHARE_WRITE,
+    HANDLE handle = CreateFileA(name, FILE_READ_ATTRIBUTES, FILE_SHARE_READ,
         NULL, OPEN_EXISTING, FILE_FLAG_BACKUP_SEMANTICS | FILE_FLAG_OPEN_REPARSE_POINT, NULL);
     if (handle == INVALID_HANDLE_VALUE) {
         return false;
@@ -203,29 +204,29 @@ const char *pcap_stage_open(PcapStage *output, const char *name)
 const char *pcap_stage_commit(PcapStage *output)
 {
     WindowsPath *stage = output->state;
-    FILE_RENAME_INFO *rename;
+    FILE_RENAME_INFO *info;
     BOOL renamed;
     DWORD error;
     int chars;
-    DWORD size = (DWORD)(sizeof *rename + MAX_PATH * sizeof(WCHAR));
+    DWORD size = (DWORD)(sizeof *info + MAX_PATH * sizeof(WCHAR));
     if (fflush(output->file) != 0 || !FlushFileBuffers(stage->handle)) {
         return stage_error(output, "Cannot flush the staged PCAP; nothing was exported.");
     }
-    rename = calloc(1, (size_t)size);
-    if (rename == NULL) {
+    info = calloc(1, (size_t)size);
+    if (info == NULL) {
         return stage_error(output, "Not enough memory to finish the PCAP; nothing was exported.");
     }
-    chars = MultiByteToWideChar(CP_ACP, 0, stage->full, -1, rename->FileName, MAX_PATH);
+    chars = MultiByteToWideChar(CP_ACP, 0, stage->full, -1, info->FileName, MAX_PATH);
     if (chars <= 0) {
-        free(rename);
+        free(info);
         return stage_error(output, "Cannot encode the PCAP destination.");
     }
-    rename->ReplaceIfExists = FALSE;
-    rename->RootDirectory = NULL;
-    rename->FileNameLength = (DWORD)(chars - 1) * (DWORD)sizeof(WCHAR);
-    renamed = SetFileInformationByHandle(stage->handle, FileRenameInfo, rename, size);
+    info->ReplaceIfExists = FALSE;
+    info->RootDirectory = NULL;
+    info->FileNameLength = (DWORD)(chars - 1) * (DWORD)sizeof(WCHAR);
+    renamed = SetFileInformationByHandle(stage->handle, FileRenameInfo, info, size);
     error = renamed ? ERROR_SUCCESS : GetLastError();
-    free(rename);
+    free(info);
     if (!renamed) {
         return stage_error(output, error == ERROR_ALREADY_EXISTS || error == ERROR_FILE_EXISTS ?
             "PCAP destination already exists; nothing was overwritten." :
