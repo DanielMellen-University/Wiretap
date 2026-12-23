@@ -1,5 +1,6 @@
 #include "pcap_open.h"
 #include "capture.h"
+#include "filter.h"
 #include "packet.h"
 #include "pcap_local.h"
 #include "pcap_scan.h"
@@ -30,13 +31,22 @@ bool pcap_parse_limit(const char *arg, uint64_t *limit)
     return value > 0;
 }
 
-static int render_preview(Capture *capture, uint64_t limit, bool summary_only, bool bounded)
+typedef struct {
+    uint64_t limit;
+    bool summary_only;
+    bool bounded;
+    bool filtered;
+    PacketFilter filter;
+} Preview;
+
+static int render_preview(Capture *capture, const Preview *options)
 {
     PcapScan scan;
     Record record;
     Summary summary = {0};
     CaptureNext next;
     uint64_t count = 0;
+    uint64_t matched = 0;
     const char *error = NULL;
 
     pcap_scan_start(&scan);
@@ -45,12 +55,16 @@ static int render_preview(Capture *capture, uint64_t limit, bool summary_only, b
         capture->little_endian ? "little" : "big",
         capture->nanoseconds ? "nanosecond" : "microsecond",
         capture->snaplen, capture->linktype);
-    while ((next = bounded ? pcap_scan_next(&scan, capture, &record, &error) :
+    while ((next = options->bounded ? pcap_scan_next(&scan, capture, &record, &error) :
             capture_next(capture, &record, &error)) == CAPTURE_NEXT_OK) {
         Packet packet = packet_decode(record.data, record.captured, capture->linktype);
         ++count;
+        if (options->filtered && !filter_matches(&options->filter, &packet)) {
+            continue;
+        }
+        ++matched;
         summary_add(&summary, &packet, record.captured, record.original);
-        if (summary_only || count > limit) {
+        if (options->summary_only || matched > options->limit) {
             continue;
         }
         printf("%" PRIu64 " | %" PRIu32 ".%0*" PRIu32 " s | captured %" PRIu32
@@ -68,12 +82,15 @@ static int render_preview(Capture *capture, uint64_t limit, bool summary_only, b
         puts("Saved scan limit reached (4,096 records or 64 MiB); more packets may follow.");
     }
     printf("Packets read: %" PRIu64 "\n", count);
-    summary_print(stdout, &summary);
-    if (!summary_only && count > limit) {
-        printf("Showing first %" PRIu64 " of %" PRIu64
-            " packets. Use --limit to show more.\n", limit, count);
+    if (options->filtered) {
+        printf("Packets matching filter: %" PRIu64 "\n", matched);
     }
-    return 0;
+    summary_print(stdout, &summary);
+    if (!options->summary_only && matched > options->limit) {
+        printf("Showing first %" PRIu64 " of %" PRIu64 "%s packets. Use --limit to show more.\n",
+            options->limit, matched, options->filtered ? " matching" : "");
+    }
+    return fflush(stdout) == 0 && !ferror(stdout) ? 0 : 1;
 }
 
 static int read_error(const char *error)
@@ -85,8 +102,9 @@ static int read_error(const char *error)
 int pcap_preview(const char *path, uint64_t limit, bool summary_only)
 {
     Capture capture;
+    const Preview options = {.limit = limit, .summary_only = summary_only};
     const char *error = capture_open(&capture, path);
-    return error == NULL ? render_preview(&capture, limit, summary_only, false) : read_error(error);
+    return error == NULL ? render_preview(&capture, &options) : read_error(error);
 }
 
 int pcap_open_command(int argc, char **argv)
@@ -94,15 +112,45 @@ int pcap_open_command(int argc, char **argv)
     Capture capture;
     FILE *file = NULL;
     const char *error;
-    bool separated = argc == 2 && strcmp(argv[0], "--") == 0;
-    const char *path = argc == 1 || separated ? argv[separated ? 1 : 0] : NULL;
-    if (path == NULL || *path == '\0' || strcmp(path, "-") == 0 || (!separated && *path == '-')) {
-        fputs("Usage: wiretap open [--] <owned-file.pcap>\n", stderr);
+    const char *path = NULL;
+    bool allow_options = true;
+    bool custom_limit = false;
+    Preview options = {.limit = 25, .bounded = true};
+    for (int i = 0; i < argc; ++i) {
+        const char *arg = argv[i];
+        if (allow_options && strcmp(arg, "--") == 0) {
+            allow_options = false;
+        } else if (allow_options && strcmp(arg, "--filter") == 0 && !options.filtered) {
+            if (++i >= argc || (error = filter_parse(&options.filter, argv[i])) != NULL) {
+                fprintf(stderr, "Wiretap: %s\n", i >= argc ?
+                    "--filter needs a filter expression (try \"tcp port 443\")." : error);
+                return 2;
+            }
+            options.filtered = true;
+        } else if (allow_options && strcmp(arg, "--limit") == 0 && !custom_limit) {
+            if (++i >= argc || !pcap_parse_limit(argv[i], &options.limit)) {
+                fputs("Wiretap: --limit must be a positive whole number.\n", stderr);
+                return 2;
+            }
+            custom_limit = true;
+        } else if (allow_options && strcmp(arg, "--summary") == 0 && !options.summary_only) {
+            options.summary_only = true;
+        } else if (path == NULL && *arg != '\0' && strcmp(arg, "-") != 0 &&
+            (!allow_options || *arg != '-')) {
+            path = arg;
+        } else {
+            path = NULL;
+            break;
+        }
+    }
+    if (path == NULL || (custom_limit && options.summary_only)) {
+        fputs("Usage: wiretap open [--filter <terms>] [--summary | --limit N] [--] <owned-file.pcap>\n",
+            stderr);
         return 2;
     }
     error = pcap_local_read(path, &file);
     if (error == NULL) {
         error = capture_open_stream(&capture, file);
     }
-    return error == NULL ? render_preview(&capture, 25, false, true) : read_error(error);
+    return error == NULL ? render_preview(&capture, &options) : read_error(error);
 }

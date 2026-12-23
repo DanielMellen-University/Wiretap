@@ -4,7 +4,7 @@ import struct
 import tempfile
 import unittest
 
-from check import ethernet, header, ipv4, record, run, udp
+from check import ethernet, header, ipv4, record, run, tcp, udp
 
 
 class PcapCli(unittest.TestCase):
@@ -71,6 +71,29 @@ class PcapCli(unittest.TestCase):
         self.assertIn("2 | 7.900001 s", second.stdout)
         self.assertIn("UDP 41000 -> 4444", second.stdout)
         self.assertNotIn("synthetic packet", second.stdout + second.stderr)
+
+    def test_open_uses_the_existing_header_filter_for_rows_and_totals(self):
+        packets = (ethernet(ipv4(udp(destination=443))),
+                   ethernet(ipv4(tcp(destination=80), protocol=6)),
+                   ethernet(ipv4(tcp(destination=443), protocol=6)),
+                   ethernet(ipv4(tcp(destination=443), protocol=6)))
+        self.source.write_bytes(header() + b"".join(map(record, packets)))
+        result = run("open", "--filter", "tcp 192.0.2.1 port 443", "--limit", "1", self.source)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("3 | 1.000000 s", result.stdout)
+        self.assertNotIn("\n4 | ", result.stdout)
+        self.assertNotIn("UDP 41000", result.stdout)
+        self.assertIn("Packets read: 4", result.stdout)
+        self.assertIn("Packets matching filter: 2", result.stdout)
+        self.assertIn("Showing first 1 of 2 matching packets", result.stdout)
+        summary = run("open", self.source, "--summary", "--filter", "udp port 443")
+        self.assertEqual(summary.returncode, 0, summary.stderr)
+        self.assertIn("UDP: 1 packet", summary.stdout)
+        self.assertNotIn("192.0.2.1", summary.stdout)
+        rejected = run("open", "--filter", "invalid private token", self.source)
+        self.assertEqual(rejected.returncode, 2, rejected.stderr)
+        self.assertEqual(rejected.stdout, "")
+        self.assertNotIn("private token", rejected.stderr)
 
     def test_will_not_replace_a_file_or_the_input(self):
         self.source.write_bytes(header())

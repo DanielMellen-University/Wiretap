@@ -15,7 +15,7 @@
 static void usage(FILE *out)
 {
     fputs("Usage: wiretap [--summary | --limit N] [--] <file.pcap>\n"
-          "Usage: wiretap open [--] <owned-file.pcap>\n"
+          "Usage: wiretap open [--filter <terms>] [--summary | --limit N] [--] <owned-file.pcap>\n"
           "Usage: wiretap save --authorized [--] <owned-input.pcap> <new-output.pcap>\n"
           "Usage: wiretap [--help | --version | --list-interfaces]\n"
           "Usage: wiretap [--interface <name|number> [--authorized]]\n"
