@@ -129,6 +129,9 @@ int main(void)
             "GET /private-sentinel HTTP/1.1\r\nAuthorization: omitted\r\n";
         static const uint8_t response_data[] =
             "HTTP/1.0 200 private reason\r\n\r\nprivate body";
+        static const uint8_t smtp_data[] = "EHLO private-sentinel\r\n";
+        static const uint8_t ftp_data[] = "220 private-sentinel\r\n";
+        static const uint8_t auth_data[] = "PASS private-sentinel\r\n";
         static const uint8_t control_data[] = "GET /\x1b[2J HTTP/1.1\r\n";
         Packet text_packet = {0};
         ConversationText text;
@@ -143,6 +146,24 @@ int main(void)
         CHECK(strcmp(text.line, "HTTP/1.0 200 [reason hidden]") == 0);
         text_packet.application = control_data;
         text_packet.application_length = sizeof control_data - 1u;
+        conversation_text(&text_packet, &text);
+        CHECK(strcmp(text.line, "[Non-text or unrecognized payload hidden]") == 0);
+        text_packet.has_ports = true;
+        text_packet.destination_port = 25;
+        text_packet.application = smtp_data;
+        text_packet.application_length = sizeof smtp_data - 1u;
+        conversation_text(&text_packet, &text);
+        CHECK(strcmp(text.line, "SMTP EHLO [arguments hidden]") == 0);
+        text_packet.destination_port = 0;
+        text_packet.source_port = 21;
+        text_packet.application = ftp_data;
+        text_packet.application_length = sizeof ftp_data - 1u;
+        conversation_text(&text_packet, &text);
+        CHECK(strcmp(text.line, "FTP 220 [reply text hidden]") == 0);
+        text_packet.source_port = 0;
+        text_packet.destination_port = 21;
+        text_packet.application = auth_data;
+        text_packet.application_length = sizeof auth_data - 1u;
         conversation_text(&text_packet, &text);
         CHECK(strcmp(text.line, "[Non-text or unrecognized payload hidden]") == 0);
     }
