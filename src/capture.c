@@ -90,7 +90,7 @@ void capture_close(Capture *capture)
     }
 }
 
-CaptureNext capture_next(Capture *capture, Record *record, const char **error)
+CaptureNext capture_next_bounded(Capture *capture, Record *record, const char **error, uint32_t byte_budget)
 {
     uint8_t header[16];
     size_t count = fread(header, 1, sizeof header, capture->file);
@@ -115,6 +115,9 @@ CaptureNext capture_next(Capture *capture, Record *record, const char **error)
         *error = "Invalid packet lengths: captured length exceeds snapshot or original length.";
         return CAPTURE_NEXT_ERROR;
     }
+    if (record->captured > byte_budget) {
+        return CAPTURE_NEXT_LIMIT;
+    }
     if (record->captured > MAX_CAPTURE_BYTES) {
         *error = "Packet exceeds Wiretap's 16 MiB per-packet limit.";
         return CAPTURE_NEXT_ERROR;
@@ -136,4 +139,9 @@ CaptureNext capture_next(Capture *capture, Record *record, const char **error)
     }
     record->data = capture->buffer;
     return CAPTURE_NEXT_OK;
+}
+
+CaptureNext capture_next(Capture *capture, Record *record, const char **error)
+{
+    return capture_next_bounded(capture, record, error, UINT32_MAX);
 }

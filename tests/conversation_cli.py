@@ -75,6 +75,21 @@ def main(binary):
         assert "#4097" not in capped.stdout
         beyond = follow(binary, 4097, path)
         assert beyond.returncode == 1 and "scan limit" in beyond.stderr
+        # The next validated record header can put its body beyond the budget.
+        # The intentionally absent body must not invalidate the retained prefix.
+        maximum = 16 * 1024 * 1024
+        for packet_size in (maximum, maximum - 1):
+            with path.open("wb") as file:
+                file.write(struct.pack("<IHHIIII", 0xA1B2C3D4, 2, 4, 0, 0, maximum, 101))
+                for seconds in range(1, 5):
+                    file.write(struct.pack("<IIII", seconds, 0, packet_size, packet_size))
+                    file.write(first)
+                    file.seek(packet_size - len(first), 1)
+                file.write(struct.pack("<IIII", 5, 0, maximum, maximum))
+            bounded = follow(binary, 1, path)
+            assert bounded.returncode == 0, bounded.stderr
+            assert "4 matching packets from 4 scanned records (scan limit)" in bounded.stdout
+            assert "#5" not in bounded.stdout
 
 
 if __name__ == "__main__":

@@ -27,9 +27,12 @@ typedef struct {
 typedef enum {
     CAPTURE_NEXT_OK,
     CAPTURE_NEXT_END,
+    CAPTURE_NEXT_LIMIT,
     CAPTURE_NEXT_ERROR,
 } CaptureNext;
 
+/* Returns LIMIT after the header, without allocating or reading the packet body. */
+CaptureNext capture_next_bounded(Capture *capture, Record *record, const char **error, uint32_t byte_budget);
 CaptureNext capture_next(Capture *capture, Record *record, const char **error);
 const char *capture_open(Capture *capture, const char *path);
 void capture_close(Capture *capture);

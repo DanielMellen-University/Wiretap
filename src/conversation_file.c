@@ -36,8 +36,8 @@ const char *conversation_load(const char *path, ConversationFile *index)
         return "Not enough memory to index the saved capture.";
     }
     index->nanoseconds = file.nanoseconds;
-    while (index->scanned < CONVERSATION_RECORDS) {
-        CaptureNext next = capture_next(&file, &record, &error);
+    while (index->scanned < CONVERSATION_RECORDS && bytes < CONVERSATION_BYTES) {
+        CaptureNext next = capture_next_bounded(&file, &record, &error, CONVERSATION_BYTES - bytes);
         Packet packet;
         if (next == CAPTURE_NEXT_END) {
             break;
@@ -46,7 +46,7 @@ const char *conversation_load(const char *path, ConversationFile *index)
             conversation_close(index);
             break;
         }
-        if (record.captured > CONVERSATION_BYTES - bytes) {
+        if (next == CAPTURE_NEXT_LIMIT) {
             index->limited = true;
             break;
         }
@@ -58,7 +58,7 @@ const char *conversation_load(const char *path, ConversationFile *index)
             ++index->count;
         }
     }
-    if (index->scanned == CONVERSATION_RECORDS) {
+    if (index->scanned == CONVERSATION_RECORDS || bytes == CONVERSATION_BYTES) {
         index->limited = true;
     }
     capture_close(&file);
@@ -107,8 +107,7 @@ bool conversation_read_previews(const char *path, const ConversationFile *index,
         return false;
     }
     for (uint32_t ordinal = 1; ordinal <= index->scanned && found < count; ++ordinal) {
-        if (capture_next(&file, &record, &error) != CAPTURE_NEXT_OK ||
-            record.captured > CONVERSATION_BYTES - bytes) {
+        if (capture_next_bounded(&file, &record, &error, CONVERSATION_BYTES - bytes) != CAPTURE_NEXT_OK) {
             break;
         }
         bytes += record.captured;
