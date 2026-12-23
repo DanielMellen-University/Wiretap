@@ -2,15 +2,14 @@
 #define WIRETAP_TERMINAL_H
 
 #include <stdbool.h>
-
-#if defined(_WIN32)
 #include <stdint.h>
-#else
+
+#if !defined(_WIN32)
 #include <termios.h>
 #endif
 
 typedef enum {
-    KEY_NONE, KEY_UP, KEY_DOWN, KEY_ENTER, KEY_SPACE, KEY_YES, KEY_QUIT, KEY_FILTER
+    KEY_NONE, KEY_UP, KEY_DOWN, KEY_ENTER, KEY_SPACE, KEY_YES, KEY_QUIT, KEY_FILTER, KEY_ESCAPE
 } TerminalKey;
 
 typedef struct {
@@ -24,10 +23,12 @@ typedef struct {
     uint32_t saved_mode;
 #else
     struct termios saved_mode;
+    uint64_t escape_started_ms;
 #endif
 } Terminal;
 
 TerminalKey terminal_feed(TerminalKeys *keys, unsigned char byte);
+TerminalKey terminal_expire_escape(TerminalKeys *keys);
 bool terminal_available(void);
 bool terminal_start(Terminal *terminal);
 bool terminal_flush(Terminal *terminal);

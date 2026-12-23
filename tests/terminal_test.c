@@ -24,5 +24,17 @@ int main(void)
     CHECK(terminal_feed(&keys, 'q') == KEY_QUIT);
     CHECK(terminal_feed(&keys, 3) == KEY_QUIT);
     CHECK(terminal_feed(&keys, 'x') == KEY_NONE);
+    CHECK(terminal_feed(&keys, 27) == KEY_NONE);
+    CHECK(terminal_expire_escape(&keys) == KEY_ESCAPE);
+    CHECK(terminal_expire_escape(&keys) == KEY_NONE);
+    CHECK(terminal_feed(&keys, 27) == KEY_NONE);
+    CHECK(terminal_feed(&keys, '[') == KEY_NONE);
+    CHECK(terminal_feed(&keys, '1') == KEY_NONE);
+    CHECK(terminal_feed(&keys, ';') == KEY_NONE);
+    CHECK(terminal_feed(&keys, '2') == KEY_NONE);
+    CHECK(terminal_feed(&keys, 'A') == KEY_NONE);
+    CHECK(terminal_expire_escape(&keys) == KEY_NONE);
+    CHECK(terminal_feed(&keys, 27) == KEY_NONE);
+    CHECK(terminal_feed(&keys, 'x') == KEY_ESCAPE);
     return 0;
 }

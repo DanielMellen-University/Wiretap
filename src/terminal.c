@@ -1,3 +1,4 @@
+#define _POSIX_C_SOURCE 200809L
 #include "terminal.h"
 
 TerminalKey terminal_feed(TerminalKeys *keys, unsigned char byte)
@@ -12,7 +13,14 @@ TerminalKey terminal_feed(TerminalKeys *keys, unsigned char byte)
         keys->escape = 2;
         return KEY_NONE;
     }
+    if (previous == 1) {
+        return KEY_ESCAPE;
+    }
     if (previous == 2) {
+        if (byte >= 0x20u && byte < 0x40u) {
+            keys->escape = 3;
+            return KEY_NONE;
+        }
         if (byte == 'A') {
             return KEY_UP;
         }
@@ -20,6 +28,12 @@ TerminalKey terminal_feed(TerminalKeys *keys, unsigned char byte)
             return KEY_DOWN;
         }
         return KEY_NONE;
+    }
+    if (previous == 3) {
+        if (byte >= 0x20u && byte < 0x40u) {
+            keys->escape = 3;
+        }
+        return KEY_NONE; /* Ignore modified or unknown escape sequences. */
     }
     switch (byte) {
     case '\n':
@@ -38,9 +52,17 @@ TerminalKey terminal_feed(TerminalKeys *keys, unsigned char byte)
     }
 }
 
+TerminalKey terminal_expire_escape(TerminalKeys *keys)
+{
+    unsigned previous = keys->escape;
+    keys->escape = 0;
+    return previous == 1 ? KEY_ESCAPE : KEY_NONE;
+}
+
 #if !defined(_WIN32)
 #include <errno.h>
 #include <poll.h>
+#include <time.h>
 #include <unistd.h>
 
 bool terminal_available(void)
@@ -84,14 +106,35 @@ void terminal_stop(Terminal *terminal)
     }
 }
 
+static uint64_t monotonic_ms(void)
+{
+    struct timespec now;
+    if (clock_gettime(CLOCK_MONOTONIC, &now) != 0) {
+        return 0;
+    }
+    return (uint64_t)now.tv_sec * 1000u + (uint64_t)now.tv_nsec / 1000000u;
+}
+
 TerminalKey terminal_poll(Terminal *terminal, unsigned milliseconds)
 {
     struct pollfd input = {STDIN_FILENO, POLLIN, 0};
     for (unsigned i = 0; i < 8; ++i) {
-        int result = poll(&input, 1, i == 0 ? (int)milliseconds : 0);
+        unsigned delay = i == 0 ? milliseconds : 0;
+        int result;
         unsigned char byte;
         TerminalKey key;
+        if (terminal->keys.escape != 0) {
+            uint64_t elapsed = monotonic_ms() - terminal->escape_started_ms;
+            unsigned remaining = elapsed < 25u ? 25u - (unsigned)elapsed : 0;
+            delay = delay < remaining ? delay : remaining;
+        }
+        result = poll(&input, 1, (int)delay);
         if (result == 0 || (result < 0 && errno == EINTR)) {
+            if (terminal->keys.escape != 0 &&
+                (terminal->escape_started_ms == 0 ||
+                 monotonic_ms() - terminal->escape_started_ms >= 25u)) {
+                return terminal_expire_escape(&terminal->keys);
+            }
             return KEY_NONE;
         }
         if (result < 0 || (input.revents & (POLLERR | POLLHUP | POLLNVAL)) != 0) {
@@ -99,6 +142,9 @@ TerminalKey terminal_poll(Terminal *terminal, unsigned milliseconds)
         }
         if (read(STDIN_FILENO, &byte, 1) != 1) {
             return KEY_QUIT;
+        }
+        if (byte == 27u) {
+            terminal->escape_started_ms = monotonic_ms();
         }
         key = terminal_feed(&terminal->keys, byte);
         if (key != KEY_NONE) {
@@ -164,6 +210,9 @@ TerminalKey terminal_poll(Terminal *terminal, unsigned milliseconds)
             const KEY_EVENT_RECORD *key = &event.Event.KeyEvent;
             const DWORD modifiers = key->dwControlKeyState;
             const WCHAR character = key->uChar.UnicodeChar;
+            if (key->wVirtualKeyCode == VK_ESCAPE) {
+                return KEY_ESCAPE;
+            }
             if (key->wVirtualKeyCode == VK_UP) {
                 return KEY_UP;
             }
