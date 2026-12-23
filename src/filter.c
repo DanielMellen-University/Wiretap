@@ -68,6 +68,8 @@ const char *filter_parse(PacketFilter *filter, const char *text)
             term.kind = FILTER_TCP;
         } else if (strcmp(word, "udp") == 0) {
             term.kind = FILTER_UDP;
+        } else if (strcmp(word, "dns") == 0) {
+            term.kind = FILTER_DNS;
         } else if (strcmp(word, "icmp") == 0) {
             term.kind = FILTER_ICMP;
         } else if (strcmp(word, "icmpv6") == 0) {
@@ -98,7 +100,13 @@ bool filter_matches(const PacketFilter *filter, const Packet *packet)
 {
     for (size_t i = 0; i < filter->count; ++i) {
         const FilterTerm *term = &filter->terms[i];
-        if (term->kind == FILTER_PORT) {
+        if (term->kind == FILTER_DNS) {
+            if (!packet->has_ports || packet->fragmented || packet->note != NULL ||
+                (packet->ip_protocol != 6 && packet->ip_protocol != 17) ||
+                (packet->source_port != 53 && packet->destination_port != 53)) {
+                return false;
+            }
+        } else if (term->kind == FILTER_PORT) {
             if (!packet->has_ports ||
                 (packet->source_port != term->port && packet->destination_port != term->port)) {
                 return false;

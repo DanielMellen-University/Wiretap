@@ -72,5 +72,23 @@ int main(void)
     CHECK(filter_matches(&filter, &packet));
     packet.family = 4;
     CHECK(!filter_matches(&filter, &packet));
+    CHECK(filter_parse(&filter, "dns udp") == NULL);
+    packet.ip_protocol = 17;
+    packet.source_port = 53;
+    packet.application = NULL;
+    packet.application_length = 0;
+    CHECK(filter_matches(&filter, &packet));
+    packet.ip_protocol = 6;
+    CHECK(!filter_matches(&filter, &packet));
+    CHECK(filter_parse(&filter, "DNS tcp") == NULL && filter_matches(&filter, &packet));
+    packet.fragmented = true;
+    CHECK(!filter_matches(&filter, &packet));
+    packet.fragmented = false;
+    packet.note = "truncated packet";
+    CHECK(!filter_matches(&filter, &packet));
+    packet.note = NULL;
+    packet.destination_port = 5353;
+    packet.source_port = 1234;
+    CHECK(!filter_matches(&filter, &packet));
     return 0;
 }
