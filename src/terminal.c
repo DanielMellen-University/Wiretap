@@ -75,6 +75,7 @@ TerminalKey terminal_expire_escape(TerminalKeys *keys)
 #include <errno.h>
 #include <poll.h>
 #include <time.h>
+#include <sys/ioctl.h>
 #include <unistd.h>
 #include <stdlib.h>
 #include <string.h>
@@ -133,7 +134,15 @@ static void stop_output(Terminal *terminal)
     (void)terminal;
 }
 
-static uint64_t monotonic_ms(void)
+void terminal_screen_size(unsigned *rows, unsigned *columns)
+{
+    struct winsize size = {0};
+    bool known = ioctl(STDOUT_FILENO, TIOCGWINSZ, &size) == 0;
+    *rows = known && size.ws_row != 0 ? (unsigned)size.ws_row : 24u;
+    *columns = known && size.ws_col != 0 ? (unsigned)size.ws_col : 80u;
+}
+
+uint64_t terminal_now_ms(void)
 {
     struct timespec now;
     if (clock_gettime(CLOCK_MONOTONIC, &now) != 0) {
@@ -151,7 +160,7 @@ TerminalKey terminal_poll(Terminal *terminal, unsigned milliseconds)
         unsigned char byte;
         TerminalKey key;
         if (terminal->keys.escape != 0) {
-            uint64_t elapsed = monotonic_ms() - terminal->escape_started_ms;
+            uint64_t elapsed = terminal_now_ms() - terminal->escape_started_ms;
             unsigned remaining = elapsed < 25u ? 25u - (unsigned)elapsed : 0;
             delay = delay < remaining ? delay : remaining;
         }
@@ -159,7 +168,7 @@ TerminalKey terminal_poll(Terminal *terminal, unsigned milliseconds)
         if (result == 0 || (result < 0 && errno == EINTR)) {
             if (terminal->keys.escape != 0 &&
                 (terminal->escape_started_ms == 0 ||
-                 monotonic_ms() - terminal->escape_started_ms >= 25u)) {
+                 terminal_now_ms() - terminal->escape_started_ms >= 25u)) {
                 return terminal_expire_escape(&terminal->keys);
             }
             return KEY_NONE;
@@ -171,7 +180,7 @@ TerminalKey terminal_poll(Terminal *terminal, unsigned milliseconds)
             return KEY_QUIT;
         }
         if (byte == 27u) {
-            terminal->escape_started_ms = monotonic_ms();
+            terminal->escape_started_ms = terminal_now_ms();
         }
         key = terminal_feed(&terminal->keys, byte);
         if (key != KEY_NONE) {
@@ -235,6 +244,23 @@ static bool start_output(Terminal *terminal)
 static void stop_output(Terminal *terminal)
 {
     (void)SetConsoleMode(GetStdHandle(STD_OUTPUT_HANDLE), (DWORD)terminal->saved_output_mode);
+}
+
+void terminal_screen_size(unsigned *rows, unsigned *columns)
+{
+    CONSOLE_SCREEN_BUFFER_INFO size;
+    if (GetConsoleScreenBufferInfo(GetStdHandle(STD_OUTPUT_HANDLE), &size) != 0) {
+        *rows = (unsigned)(size.srWindow.Bottom - size.srWindow.Top + 1);
+        *columns = (unsigned)(size.srWindow.Right - size.srWindow.Left + 1);
+    } else {
+        *rows = 24;
+        *columns = 80;
+    }
+}
+
+uint64_t terminal_now_ms(void)
+{
+    return (uint64_t)GetTickCount64();
 }
 
 TerminalKey terminal_poll(Terminal *terminal, unsigned milliseconds)

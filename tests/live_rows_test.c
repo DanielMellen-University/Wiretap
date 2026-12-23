@@ -64,5 +64,9 @@ int main(void)
         CHECK(strstr(shown, "0.300") != NULL && strstr(shown, "0.100") == NULL);
         CHECK(strstr(shown, "0.200") == NULL && strstr(shown, "8080") == NULL);
     }
+    CHECK(live_rows_view_limit(24, 80) == 5);
+    CHECK(live_rows_view_limit(24, 40) == 2);
+    CHECK(live_rows_view_limit(200, 200) == LIVE_ROW_LIMIT);
+    CHECK(live_rows_view_limit(0, 0) == 0 && live_rows_view_limit(8, 80) == 0);
     return 0;
 }

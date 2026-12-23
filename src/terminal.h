@@ -40,6 +40,8 @@ void terminal_stop(Terminal *terminal);
 bool terminal_screen_start(Terminal *terminal);
 bool terminal_screen_clear(const Terminal *terminal);
 void terminal_screen_stop(Terminal *terminal);
+void terminal_screen_size(unsigned *rows, unsigned *columns);
+uint64_t terminal_now_ms(void);
 TerminalKey terminal_poll(Terminal *terminal, unsigned milliseconds);
 
 #endif

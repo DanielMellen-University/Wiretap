@@ -108,3 +108,17 @@ size_t live_rows_render(FILE *out, const LiveRows *list, const PacketFilter *fil
     }
     return matched;
 }
+
+size_t live_rows_view_limit(unsigned rows, unsigned columns)
+{
+    /* Leave room for the filter, notices, and long IPv6 rows that may wrap. */
+    unsigned reserved = columns >= 80u ? 8u : 12u;
+    unsigned wrapped;
+    unsigned fits;
+    if (columns == 0 || rows <= reserved) {
+        return 0;
+    }
+    wrapped = 1u + 223u / columns;
+    fits = (rows - reserved) / wrapped;
+    return fits < LIVE_ROW_LIMIT ? fits : LIVE_ROW_LIMIT;
+}
