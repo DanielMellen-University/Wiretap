@@ -54,9 +54,34 @@ static const char *direction(const ConversationEvent *event)
     return event->from_a ? "A -> B" : "B -> A";
 }
 
+static const char *description(const ConversationEvent *event)
+{
+    uint8_t flags = event->tcp_flags;
+    if (event->key.protocol == 17) {
+        return "Sent a UDP message";
+    }
+    if (event->key.protocol == 1 || event->key.protocol == 58) {
+        return event->icmp_type == 8 || event->icmp_type == 128 ?
+            "Sent a ping request" : "Sent a ping reply";
+    }
+    if ((flags & 0x04u) != 0) {
+        return "Reset the TCP connection";
+    }
+    if ((flags & 0x12u) == 0x12u) {
+        return "Answered a TCP connection request";
+    }
+    if ((flags & 0x02u) != 0) {
+        return "Requested a TCP connection";
+    }
+    if ((flags & 0x01u) != 0) {
+        return "Asked to close the TCP connection";
+    }
+    return "Sent a TCP packet";
+}
+
 void conversation_row(FILE *out, const ConversationEvent *event, bool nanoseconds)
 {
-    fprintf(out, "#%" PRIu32 " | %" PRIu32 ".%0*" PRIu32 " s | %s | %" PRIu32 " B\n",
+    fprintf(out, "#%" PRIu32 " | %" PRIu32 ".%0*" PRIu32 " s | %s | %" PRIu32 " B | %s\n",
             event->ordinal, event->seconds, nanoseconds ? 9 : 6, event->fraction,
-            direction(event), event->original);
+            direction(event), event->original, description(event));
 }
