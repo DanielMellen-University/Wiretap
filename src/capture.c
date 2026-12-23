@@ -105,6 +105,10 @@ CaptureNext capture_next(Capture *capture, Record *record, const char **error)
     }
     record->seconds = read32(header, capture->little_endian);
     record->fraction = read32(header + 4, capture->little_endian);
+    if (record->fraction >= (capture->nanoseconds ? 1000000000u : 1000000u)) {
+        *error = "Invalid fractional packet timestamp.";
+        return CAPTURE_NEXT_ERROR;
+    }
     record->captured = read32(header + 8, capture->little_endian);
     record->original = read32(header + 12, capture->little_endian);
     if (record->captured > capture->snaplen || record->captured > record->original) {

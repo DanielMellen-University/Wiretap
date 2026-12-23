@@ -27,6 +27,9 @@ static int preview(const char *path)
         capture.snaplen, capture.linktype);
     while ((next = capture_next(&capture, &record, &error)) == CAPTURE_NEXT_OK) {
         ++count;
+        printf("%" PRIu64 " | %" PRIu32 ".%0*" PRIu32 " s | captured %" PRIu32
+            " / original %" PRIu32 " bytes\n", count, record.seconds,
+            capture.nanoseconds ? 9 : 6, record.fraction, record.captured, record.original);
     }
     capture_close(&capture);
     if (next == CAPTURE_NEXT_ERROR) {

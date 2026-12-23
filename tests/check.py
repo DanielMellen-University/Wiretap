@@ -108,5 +108,17 @@ class CaptureTests(unittest.TestCase):
         self.assertIn("16 MiB per-packet limit", result.stderr)
 
 
+    def test_decimal_timestamp_keeps_file_precision(self):
+        for nano, stamp in ((False, "11.000123"), (True, "11.000000123")):
+            result = inspect(header(nano=nano) + record(b"", seconds=11, fraction=123))
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertIn(f"1 | {stamp} s", result.stdout)
+
+    def test_rejects_fraction_outside_precision(self):
+        result = inspect(header() + record(b"", fraction=1000000))
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("Invalid fractional packet timestamp", result.stderr)
+
+
 if __name__ == "__main__":
     unittest.main()
