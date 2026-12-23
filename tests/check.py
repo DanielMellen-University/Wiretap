@@ -1,0 +1,410 @@
+"""Run the public Wiretap command against synthetic fixture data only."""
+from pathlib import Path
+import struct
+import subprocess
+import sys
+import tempfile
+import unittest
+
+EXE = str(Path(sys.argv.pop(1)).resolve())
+LIST_TEST = str(Path(sys.argv.pop(1)).resolve()) if len(sys.argv) > 1 else None
+
+
+def run(*args):
+    return subprocess.run(
+        [EXE, *map(str, args)], capture_output=True, text=True, check=False,
+        timeout=5,
+    )
+
+
+def header(order="<", nano=False, snaplen=65535, linktype=1, version=(2, 4)):
+    magic = 0xA1B23C4D if nano else 0xA1B2C3D4
+    return struct.pack(order + "IHHIIII", magic, *version, 0, 0, snaplen, linktype)
+
+
+def record(data, order="<", seconds=1, fraction=0, original=None):
+    if original is None:
+        original = len(data)
+    return struct.pack(order + "IIII", seconds, fraction, len(data), original) + data
+
+
+
+def ethernet(payload=b"", ethertype=0x0800):
+    return bytes.fromhex("020000000002020000000001") + struct.pack("!H", ethertype) + payload
+
+
+def ipv4(payload=b"", protocol=17, fragments=0, options=b"", total=None):
+    if total is None:
+        total = 20 + len(options) + len(payload)
+    return struct.pack(
+        "!BBHHHBBH4s4s", 0x45 + len(options) // 4, 0, total, 0, fragments,
+        64, protocol, 0, bytes((192, 0, 2, 1)), bytes((198, 51, 100, 2)),
+    ) + options + payload
+
+
+def ipv6(payload=b"", protocol=17, length=None):
+    if length is None:
+        length = len(payload)
+    return struct.pack(
+        "!IHBB16s16s", 0x60000000, length, protocol, 64,
+        bytes.fromhex("20010db8000000000000000000000001"),
+        bytes.fromhex("20010db8000000000000000000000002"),
+    ) + payload
+
+
+def udp(payload=b"", length=None):
+    if length is None:
+        length = 8 + len(payload)
+    return struct.pack("!HHHH", 41000, 4321, length, 0) + payload
+
+
+def tcp(offset=5, flags=0x12):
+    return struct.pack("!HHIIBBHHH", 41000, 443, 0, 0, offset << 4, flags, 4096, 0, 0)
+
+
+def inspect(data, *args):
+    with tempfile.TemporaryDirectory() as directory:
+        path = Path(directory) / "offline capture.pcap"
+        path.write_bytes(data)
+        return run(*args, path)
+
+
+class CommandTests(unittest.TestCase):
+    def test_help(self):
+        result = run("--help")
+        self.assertEqual(result.returncode, 0)
+        self.assertIn("Usage: wiretap", result.stdout)
+        self.assertEqual(result.stderr, "")
+
+    def test_version(self):
+        self.assertEqual(run("--version").stdout.strip(), "Wiretap 0.1.0")
+
+    def test_local_capture_requires_explicit_selection_and_consent(self):
+        for args in (("--capture-summary",), ("--capture-summary", "example0"),
+                     ("--capture-summary", "", "--authorized"),
+                     ("--capture-summary", "--authorized", "--authorized"),
+                     ("--capture-summary", "example0", "--yes")):
+            result = run(*args)
+            self.assertEqual(result.returncode, 2)
+            self.assertIn("select one local interface and confirm authorization", result.stderr)
+
+    def test_missing_arguments(self):
+        result = run()
+        self.assertEqual(result.returncode, 2)
+        self.assertIn("Usage: wiretap", result.stderr)
+
+
+class CaptureTests(unittest.TestCase):
+    def test_classic_header_encodings(self):
+        for order, endian in (("<", "little"), (">", "big")):
+            for nano, precision in ((False, "microsecond"), (True, "nanosecond")):
+                with self.subTest(order=order, nano=nano):
+                    result = inspect(header(order, nano=nano, snaplen=1024))
+                    self.assertEqual(result.returncode, 0, result.stderr)
+                    self.assertIn(f"{endian}-endian | {precision} timestamps", result.stdout)
+                    self.assertIn("snapshot 1024 bytes | link type 1", result.stdout)
+
+    def test_empty_and_short_file_headers(self):
+        for data in (b"", header()[:23]):
+            result = inspect(data)
+            self.assertEqual(result.returncode, 1)
+            self.assertIn("Incomplete PCAP file header", result.stderr)
+
+    def test_unsupported_format_or_version(self):
+        bad = b"\x0a\x0d\x0d\x0a" + bytes(20)
+        self.assertIn("Not a classic PCAP", inspect(bad).stderr)
+        self.assertIn("Unsupported PCAP version", inspect(header(version=(2, 3))).stderr)
+
+    def test_rejects_zero_snapshot_length(self):
+        result = inspect(header(snaplen=0))
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("Invalid PCAP capture length limit", result.stderr)
+
+    def test_missing_capture_file(self):
+        with tempfile.TemporaryDirectory() as directory:
+            result = run(Path(directory) / "missing.pcap")
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("Cannot open capture file", result.stderr)
+
+
+    def test_reads_records_in_both_byte_orders(self):
+        for order in ("<", ">"):
+            result = inspect(header(order) + record(b"sample", order) + record(b"", order))
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertIn("Packets read: 2", result.stdout)
+
+    def test_reports_incomplete_record_by_index(self):
+        for tail, problem in ((record(b"")[:15], "Incomplete packet header"),
+                              (record(b"abc")[:-1], "Incomplete packet bytes")):
+            result = inspect(header() + record(b"sample") + tail)
+            self.assertEqual(result.returncode, 1)
+            self.assertIn(f"Packet 2: {problem}", result.stderr)
+
+    def test_rejects_inconsistent_and_unbounded_record_lengths(self):
+        for capture in (header(snaplen=4) + record(b"sample"),
+                        header() + record(b"sample", original=4)):
+            result = inspect(capture)
+            self.assertEqual(result.returncode, 1)
+            self.assertIn("Invalid packet lengths", result.stderr)
+        size = 16 * 1024 * 1024 + 1
+        result = inspect(header(snaplen=size) + struct.pack("<IIII", 1, 0, size, size))
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("16 MiB per-packet limit", result.stderr)
+
+
+    def test_decimal_timestamp_keeps_file_precision(self):
+        for nano, stamp in ((False, "11.000123"), (True, "11.000000123")):
+            result = inspect(header(nano=nano) + record(b"", seconds=11, fraction=123))
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertIn(f"1 | {stamp} s", result.stdout)
+
+    def test_rejects_fraction_outside_precision(self):
+        result = inspect(header() + record(b"", fraction=1000000))
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("Invalid fractional packet timestamp", result.stderr)
+
+
+    def test_preview_limit_does_not_skip_validation(self):
+        data = header() + record(b"", seconds=1) + record(b"", seconds=2)
+        result = inspect(data, "--limit", "1")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("Showing first 1 of 2 packets", result.stdout)
+        self.assertNotIn("2 | 2.000000 s", result.stdout)
+        self.assertIn("Packet 3: Incomplete packet header", inspect(data + b"x", "--limit", "1").stderr)
+
+    def test_rejects_invalid_preview_limits(self):
+        for limit in ("", "0", "-2", "12x", "18446744073709551616"):
+            result = run("--limit", limit, "test.pcap")
+            self.assertEqual(result.returncode, 2)
+            self.assertIn("positive whole number", result.stderr)
+
+
+    def test_shows_ethernet_endpoints_and_type(self):
+        result = inspect(header() + record(ethernet()))
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("Ethernet 02:00:00:00:00:01 -> 02:00:00:00:00:02", result.stdout)
+        self.assertIn("type 0x0800", result.stdout)
+
+    def test_marks_short_and_unsupported_link_headers(self):
+        result = inspect(header() + record(ethernet()[:13]))
+        self.assertIn("truncated Ethernet header", result.stdout)
+        result = inspect(header(linktype=147) + record(ethernet()))
+        self.assertIn("unsupported link type", result.stdout)
+        self.assertNotIn("Ethernet 02", result.stdout)
+
+
+    def test_decodes_up_to_two_vlan_tags(self):
+        tags = struct.pack("!HHHH", 0xA02A, 0x8100, 13, 0x0800)
+        result = inspect(header() + record(ethernet(tags, 0x88A8)))
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("VLAN 42 | VLAN 13 | type 0x0800", result.stdout)
+
+    def test_marks_short_vlan_tags(self):
+        result = inspect(header() + record(ethernet(bytes(3), 0x8100)))
+        self.assertIn("truncated VLAN tag", result.stdout)
+
+
+    def test_describes_ipv4_addresses_and_fragments(self):
+        result = inspect(header() + record(ethernet(ipv4(fragments=1))))
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("IPv4 192.0.2.1 -> 198.51.100.2", result.stdout)
+        self.assertIn("fragment", result.stdout)
+
+    def test_explains_invalid_and_short_ipv4_headers(self):
+        for packet, label in ((bytes(19), "truncated IPv4 header"),
+                              (ipv4(total=19), "invalid IPv4 header"),
+                              (ipv4(options=bytes(4))[:-1], "truncated IPv4 options"),
+                              (ipv4(total=24, protocol=253), "truncated IPv4 packet")):
+            with self.subTest(label=label):
+                result = inspect(header() + record(ethernet(packet)))
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertIn(label, result.stdout)
+
+
+    def test_describes_ipv6_endpoints(self):
+        result = inspect(header() + record(ethernet(ipv6(protocol=59), 0x86DD)))
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("IPv6 2001:db8::1 -> 2001:db8::2", result.stdout)
+        self.assertIn("IP protocol 59", result.stdout)
+
+    def test_explains_invalid_and_short_ipv6_headers(self):
+        for packet, label in ((bytes(39), "truncated IPv6 header"),
+                              (bytes(40), "invalid IPv6 header"),
+                              (ipv6(length=8, protocol=253), "truncated IPv6 packet")):
+            with self.subTest(label=label):
+                result = inspect(header() + record(ethernet(packet, 0x86DD)))
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertIn(label, result.stdout)
+
+
+    def test_shows_udp_ports_without_payload(self):
+        payload = udp(b"synthetic marker")
+        for frame in (ethernet(ipv4(payload)), ethernet(ipv6(payload), 0x86DD)):
+            result = inspect(header() + record(frame))
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertIn("UDP 41000 -> 4321", result.stdout)
+            self.assertNotIn("synthetic marker", result.stdout)
+
+    def test_respects_ip_boundaries_and_later_fragments(self):
+        for payload in (ipv4(udp(), fragments=1), ipv4(udp(), total=20)):
+            result = inspect(header() + record(ethernet(payload)))
+            self.assertNotIn("41000 -> 4321", result.stdout)
+
+    def test_explains_udp_header_and_length_issues(self):
+        for payload, label in ((udp()[:7], "truncated UDP header"),
+                               (udp(length=7), "invalid UDP length"),
+                               (udp(length=12), "invalid UDP length")):
+            with self.subTest(label=label):
+                result = inspect(header() + record(ethernet(ipv4(payload))))
+                self.assertIn(label, result.stdout)
+
+
+    def test_shows_tcp_ports_and_standard_flags(self):
+        result = inspect(header() + record(ethernet(ipv4(tcp(), protocol=6))))
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("TCP 41000 -> 443 [SYN,ACK]", result.stdout)
+
+    def test_explains_invalid_and_short_tcp_headers(self):
+        cases = ((tcp()[:-1], "truncated TCP header"),
+                 (tcp(offset=4), "invalid TCP header length"),
+                 (tcp(offset=6), "invalid TCP header length"))
+        for data, label in cases:
+            with self.subTest(label=label):
+                result = inspect(header() + record(ethernet(ipv4(data, protocol=6))))
+                self.assertIn(label, result.stdout)
+                self.assertNotIn("41000 -> 443", result.stdout)
+
+
+    def test_labels_ping_for_ipv4_and_ipv6(self):
+        ping4 = ipv4(bytes((8, 0)) + bytes(6), protocol=1)
+        ping6 = ipv6(bytes((129, 0)) + bytes(6), protocol=58)
+        result = inspect(header() + record(ethernet(ping4)) + record(ethernet(ping6, 0x86DD)))
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("ICMP echo request (ping) type 8 code 0", result.stdout)
+        self.assertIn("ICMPv6 echo reply (ping) type 129 code 0", result.stdout)
+
+    def test_marks_short_icmp_header(self):
+        result = inspect(header() + record(ethernet(ipv4(bytes(3), protocol=1))))
+        self.assertIn("truncated ICMP header", result.stdout)
+
+
+    def test_ipv6_walks_common_extension_headers_to_udp(self):
+        hop = bytes((60, 0)) + bytes(6)
+        dest = bytes((17, 0)) + bytes(6)
+        frame = ethernet(ipv6(hop + dest + udp(), protocol=0), 0x86DD)
+        result = inspect(header() + record(frame))
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("UDP 41000 -> 4321", result.stdout)
+
+    def test_ipv6_later_fragment_does_not_decode_transport(self):
+        fragment = struct.pack("!BBHI", 17, 0, 8, 1)
+        frame = ethernet(ipv6(fragment + udp(), protocol=44), 0x86DD)
+        result = inspect(header() + record(frame))
+        self.assertIn("fragment", result.stdout)
+        self.assertNotIn("41000 -> 4321", result.stdout)
+
+    def test_ipv6_extension_bounds(self):
+        hop = bytes((0, 0)) + bytes(6)
+        frame = ethernet(ipv6(hop * 9 + udp(), protocol=0), 0x86DD)
+        result = inspect(header() + record(frame))
+        self.assertIn("more than eight IPv6 extension headers", result.stdout)
+        frame = ethernet(ipv6(hop[:-1], protocol=0), 0x86DD)
+        result = inspect(header() + record(frame))
+        self.assertIn("truncated IPv6 extension header", result.stdout)
+
+
+    def test_ipv6_compression_handles_ties_ending_runs_and_unspecified(self):
+        addresses = (
+            ("00000000000100000000000200030004", "::1:0:0:2:3:4"),
+            ("20010db8000100020000000000000000", "2001:db8:1:2::"),
+            ("00000000000000000000000000000000", "::"),
+            ("00010000000200030004000500060007", "1:0:2:3:4:5:6:7"),
+        )
+        for source, expected in addresses:
+            data = ipv6(protocol=59)
+            data = data[:8] + bytes.fromhex(source) + data[24:]
+            result = inspect(header() + record(ethernet(data, 0x86DD)))
+            self.assertIn(f"IPv6 {expected} -> 2001:db8::2", result.stdout)
+
+
+    def test_counts_metadata_for_rows_not_displayed(self):
+        frame = ethernet(ipv4(udp()))
+        ping = ethernet(ipv4(bytes((8, 0)) + bytes(6), protocol=1))
+        data = header() + record(frame) + record(frame, original=len(frame) + 12) + record(ping)
+        result = inspect(data, "--limit", "1")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn(f"UDP: 2 packets, {2 * len(frame)} captured bytes", result.stdout)
+        self.assertIn(f"ICMP: 1 packet, {len(ping)} captured bytes", result.stdout)
+        self.assertIn("Partially captured: 1 packet", result.stdout)
+        self.assertIn("Packets read: 3", result.stdout)
+
+
+    def test_summary_does_not_display_addresses_or_packet_rows(self):
+        result = inspect(header() + record(ethernet(ipv4(udp()))), "--summary")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("UDP: 1 packet", result.stdout)
+        self.assertNotIn("192.0.2.1", result.stdout)
+        self.assertNotIn("Showing first", result.stdout)
+
+    def test_summary_still_validates_file_and_rejects_conflicting_options(self):
+        result = inspect(header() + b"x", "--summary")
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("Incomplete packet header", result.stderr)
+        result = inspect(header(), "--summary", "--limit", "1")
+        self.assertEqual(result.returncode, 2)
+
+    def test_end_of_options_allows_a_dash_prefixed_path(self):
+        with tempfile.TemporaryDirectory() as directory:
+            Path(directory, "-test.pcap").write_bytes(header())
+            result = subprocess.run([EXE, "--", "-test.pcap"], cwd=directory,
+                                    capture_output=True, text=True, timeout=5)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("Packets read: 0", result.stdout)
+
+
+    def test_demo_generator_creates_readable_capture_without_overwrite(self):
+        generator = Path(__file__).resolve().parents[1] / "examples" / "make_demo.py"
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "demo.pcap"
+            command = [sys.executable, str(generator), str(path)]
+            result = subprocess.run(command, capture_output=True, text=True, timeout=5)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            summary = run("--summary", path)
+            self.assertEqual(summary.returncode, 0, summary.stderr)
+            self.assertIn("Packets read: 3", summary.stdout)
+            for protocol in ("UDP", "TCP", "ICMP"):
+                self.assertIn(f"{protocol}: 1 packet", summary.stdout)
+            result = subprocess.run(command, capture_output=True, text=True, timeout=5)
+            self.assertEqual(result.returncode, 1)
+            self.assertIn("Not overwriting", result.stderr)
+
+
+    def test_raw_ip_capture_files_use_no_ethernet_header(self):
+        for linktype, blob, family in ((101, ipv4(udp()), "IPv4"),
+                                       (101, ipv6(udp()), "IPv6"),
+                                       (228, ipv4(udp()), "IPv4"),
+                                       (229, ipv6(udp()), "IPv6")):
+            with self.subTest(linktype=linktype, family=family):
+                result = inspect(header(linktype=linktype) + record(blob))
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertIn(family, result.stdout)
+                self.assertIn("UDP 41000 -> 4321", result.stdout)
+                self.assertNotIn("Ethernet", result.stdout)
+
+
+    @unittest.skipUnless(LIST_TEST, "frame-list executable was not provided")
+    def test_frame_list_capacity_order_and_overflow_from_pcap(self):
+        frame = ethernet(ipv4(udp()))
+        blob = header() + b"".join(
+            record(frame, original=len(frame) + i) for i in range(67)
+        )
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "buffer.pcap"
+            path.write_bytes(blob)
+            result = subprocess.run([LIST_TEST, str(path)], capture_output=True,
+                                    text=True, timeout=5)
+        self.assertEqual(result.returncode, 0, result.stderr)
+
+
+if __name__ == "__main__":
+    unittest.main()

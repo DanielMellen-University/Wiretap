@@ -1,0 +1,16 @@
+# Wiretap backlog
+
+Keep each PR focused, reviewable and covered by tests. Use synthetic capture fixtures for tests that do not require local capture privileges.
+
+| Ticket | Goal |
+| --- | --- |
+| WT-001 | Repo scaffold, BACKLOG.md, Linux + Windows CI, and raw socket capture loop (done, #1) |
+| WT-002 | Interface picker and live packet view |
+| WT-003 | Plain-English packet summaries: DNS, HTTP, TCP, UDP, ICMP/ping and TLS SNI |
+| WT-004 | Live filter by protocol, IP, or port |
+| WT-005 | Follow a conversation |
+| WT-006 | Packet layers and raw hex bytes view |
+| WT-007 | Save and open Wireshark-readable .pcap files |
+| WT-008 | Top bandwidth users |
+| WT-009 | Beginner-friendly TUI polish, help, and onboarding |
+| WT-010 | Release v1.0.0 |
