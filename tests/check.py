@@ -106,6 +106,18 @@ class RecordedViewTests(unittest.TestCase):
                       result.stdout)
         self.assertNotIn(secret.decode(), result.stdout)
 
+    def test_short_summaries_describe_only_observed_header_fields(self):
+        packets = [ethernet(ipv4(tcp(flags=0x02), protocol=6)),
+                   ethernet(ipv4(tcp(flags=0x12), protocol=6)),
+                   ethernet(ipv4(udp())), ethernet(ipv4(bytes([8, 0, 0, 0]), protocol=1))]
+        result = inspect(header() + b"".join(record(packet) for packet in packets),
+                         "--view-recorded")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("Connection start, port 41000 to 443", result.stdout)
+        self.assertIn("Connection start reply, port 41000 to 443", result.stdout)
+        self.assertIn("Datagram, port 41000 to 4321", result.stdout)
+        self.assertIn("Ping request", result.stdout)
+
     def test_nanos_and_missing_endpoints(self):
         result = inspect(header(nano=True, linktype=12345) +
                          record(b"synthetic", seconds=5, fraction=456789123, original=11),
