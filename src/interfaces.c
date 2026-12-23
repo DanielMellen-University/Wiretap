@@ -61,7 +61,7 @@ static const char *linux_read_sysfs(InterfaceList *list)
     }
 }
 
-const char *interfaces_read(InterfaceList *list)
+static const char *platform_interfaces_read(InterfaceList *list)
 {
     struct if_nameindex *entries = if_nameindex();
     if (entries == NULL) {
@@ -77,7 +77,7 @@ const char *interfaces_read(InterfaceList *list)
     return NULL;
 }
 #elif !defined(_WIN32)
-const char *interfaces_read(InterfaceList *list)
+static const char *platform_interfaces_read(InterfaceList *list)
 {
     (void)list;
     return "Interface listing is available on Linux and Windows only.";
@@ -169,7 +169,7 @@ static void windows_row(InterfaceList *list, const IP_ADAPTER_ADDRESSES *entry,
     }
 }
 
-const char *interfaces_read(InterfaceList *list)
+static const char *platform_interfaces_read(InterfaceList *list)
 {
     IP_ADAPTER_ADDRESSES *entries = NULL;
     const char *error = windows_discover(&entries);
@@ -195,6 +195,34 @@ const char *interfaces_read(InterfaceList *list)
     return NULL;
 }
 #endif
+
+static int compare_rows(const void *left, const void *right)
+{
+    const Interface *a = left;
+    const Interface *b = right;
+    int order = strcmp(a->kind, b->kind);
+    if (order == 0) {
+        order = strcmp(a->name, b->name);
+    }
+    if (order == 0) {
+        order = strcmp(a->selector, b->selector);
+    }
+    return order;
+}
+
+void interfaces_sort(InterfaceList *list)
+{
+    qsort(list->entries, list->count, sizeof list->entries[0], compare_rows);
+}
+
+const char *interfaces_read(InterfaceList *list)
+{
+    const char *error = platform_interfaces_read(list);
+    if (error == NULL) {
+        interfaces_sort(list);
+    }
+    return error;
+}
 
 /* Device labels are system input: don't allow them to send terminal controls. */
 static void label_print(FILE *out, const char *label)
