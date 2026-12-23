@@ -5,7 +5,7 @@ import struct
 import tempfile
 import unittest
 
-from check import ethernet, header, ipv4, record, run, tcp, udp
+from check import ethernet, header, ipv4, ipv6, record, run, tcp, udp
 
 
 class PcapCli(unittest.TestCase):
@@ -253,6 +253,29 @@ class PcapCli(unittest.TestCase):
         self.assertEqual(result.returncode, 1, result.stderr)
         self.assertIn("other accounts cannot write", result.stderr)
         self.assertEqual(list(shared.iterdir()), [])
+
+    def test_all_supported_link_types_reopen_in_both_precisions_and_byte_orders(self):
+        v4 = ipv4(udp(b"synthetic fixture", destination=4321))
+        v6 = ipv6(udp(b"synthetic fixture", destination=4321))
+        for link, frame in ((1, ethernet(v4)), (101, v4), (101, v6), (228, v4), (229, v6)):
+            for big_endian in (False, True):
+                for nanos in (False, True):
+                    with self.subTest(link=link, big_endian=big_endian, nanos=nanos):
+                        order = ">" if big_endian else "<"
+                        fraction = 987654321 if nanos else 987654
+                        self.source.write_bytes(header(order=order, nano=nanos, linktype=link)
+                                                + record(frame, order=order, seconds=2, fraction=fraction))
+                        saved = self.save()
+                        self.assertEqual(saved.returncode, 0, saved.stderr)
+                        self.assertEqual(self.dest.read_bytes(),
+                                         header(nano=nanos, linktype=link)
+                                         + record(frame, seconds=2, fraction=fraction))
+                        reopened = run("open", self.dest)
+                        self.assertEqual(reopened.returncode, 0, reopened.stderr)
+                        self.assertIn(f"2.{fraction} s", reopened.stdout)
+                        self.assertIn("UDP 41000 -> 4321", reopened.stdout)
+                        self.assertNotIn("synthetic fixture", reopened.stdout)
+                        self.dest.unlink()
 
     def test_will_not_replace_a_file_or_the_input(self):
         self.source.write_bytes(header())
