@@ -3,25 +3,73 @@
 #include <string.h>
 
 #if defined(__linux__)
+#include <dirent.h>
+#include <errno.h>
 #include <net/if.h>
+
+static const char *linux_kind(const char *name)
+{
+    if (strcmp(name, "lo") == 0) {
+        return "Loopback";
+    }
+    if (strncmp(name, "wl", 2) == 0) {
+        return "Wi-Fi";
+    }
+    if (strncmp(name, "en", 2) == 0 || strncmp(name, "eth", 3) == 0) {
+        return "Ethernet";
+    }
+    return "Network adapter";
+}
+
+static void linux_add(InterfaceList *list, const char *name)
+{
+    if (name == NULL || name[0] == '.' || strlen(name) >= INTERFACE_TEXT) {
+        return;
+    }
+    if (list->count == INTERFACE_LIMIT) {
+        list->truncated = true;
+        return;
+    }
+    Interface *row = &list->entries[list->count++];
+    (void)strcpy(row->selector, name);
+    (void)strcpy(row->name, name);
+    row->kind = linux_kind(name);
+    row->capturable = true;
+}
+
+static const char *linux_read_sysfs(InterfaceList *list)
+{
+    DIR *directory = opendir("/sys/class/net");
+    if (directory == NULL) {
+        return "Could not list network interfaces.";
+    }
+    for (;;) {
+        struct dirent *entry;
+        errno = 0;
+        entry = readdir(directory);
+        if (entry == NULL) {
+            const int error = errno;
+            (void)closedir(directory);
+            return error == 0 ? NULL : "Could not finish reading network interface names.";
+        }
+        linux_add(list, entry->d_name);
+        if (list->truncated) {
+            (void)closedir(directory);
+            return NULL;
+        }
+    }
+}
 
 const char *interfaces_read(InterfaceList *list)
 {
     struct if_nameindex *entries = if_nameindex();
     if (entries == NULL) {
-        return "Could not list network interfaces.";
+        return linux_read_sysfs(list);
     }
     for (const struct if_nameindex *entry = entries; entry->if_index != 0; ++entry) {
-        if (list->count == INTERFACE_LIMIT) {
-            list->truncated = true;
+        linux_add(list, entry->if_name);
+        if (list->truncated) {
             break;
-        }
-        if (entry->if_name != NULL && strlen(entry->if_name) < INTERFACE_TEXT) {
-            Interface *row = &list->entries[list->count++];
-            (void)strcpy(row->selector, entry->if_name);
-            (void)strcpy(row->name, entry->if_name);
-            row->kind = "Network adapter";
-            row->capturable = true;
         }
     }
     if_freenameindex(entries);
