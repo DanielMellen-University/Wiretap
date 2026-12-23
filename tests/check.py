@@ -120,5 +120,20 @@ class CaptureTests(unittest.TestCase):
         self.assertIn("Invalid fractional packet timestamp", result.stderr)
 
 
+    def test_preview_limit_does_not_skip_validation(self):
+        data = header() + record(b"", seconds=1) + record(b"", seconds=2)
+        result = inspect(data, "--limit", "1")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("Showing first 1 of 2 packets", result.stdout)
+        self.assertNotIn("2 | 2.000000 s", result.stdout)
+        self.assertIn("Packet 3: Incomplete packet header", inspect(data + b"x", "--limit", "1").stderr)
+
+    def test_rejects_invalid_preview_limits(self):
+        for limit in ("", "0", "-2", "12x", "18446744073709551616"):
+            result = run("--limit", limit, "test.pcap")
+            self.assertEqual(result.returncode, 2)
+            self.assertIn("positive whole number", result.stderr)
+
+
 if __name__ == "__main__":
     unittest.main()

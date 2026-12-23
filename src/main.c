@@ -5,10 +5,10 @@
 
 static void usage(FILE *out)
 {
-    fputs("Usage: wiretap <file.pcap>\nUsage: wiretap [--help | --version]\n", out);
+    fputs("Usage: wiretap [--limit N] <file.pcap>\nUsage: wiretap [--help | --version]\n", out);
 }
 
-static int preview(const char *path)
+static int preview(const char *path, uint64_t limit)
 {
     Capture capture;
     Record record;
@@ -27,6 +27,9 @@ static int preview(const char *path)
         capture.snaplen, capture.linktype);
     while ((next = capture_next(&capture, &record, &error)) == CAPTURE_NEXT_OK) {
         ++count;
+        if (count > limit) {
+            continue;
+        }
         printf("%" PRIu64 " | %" PRIu32 ".%0*" PRIu32 " s | captured %" PRIu32
             " / original %" PRIu32 " bytes\n", count, record.seconds,
             capture.nanoseconds ? 9 : 6, record.fraction, record.captured, record.original);
@@ -37,7 +40,33 @@ static int preview(const char *path)
         return 1;
     }
     printf("Packets read: %" PRIu64 "\n", count);
+    if (count > limit) {
+        printf("Showing first %" PRIu64 " of %" PRIu64
+            " packets. Use --limit to show more.\n", limit, count);
+    }
     return 0;
+}
+
+static bool parse_limit(const char *arg, uint64_t *limit)
+{
+    uint64_t value = 0;
+
+    if (*arg == '\0') {
+        return false;
+    }
+    for (; *arg != '\0'; ++arg) {
+        uint64_t digit;
+        if (*arg < '0' || *arg > '9') {
+            return false;
+        }
+        digit = (uint64_t)(*arg - '0');
+        if (value > (UINT64_MAX - digit) / 10u) {
+            return false;
+        }
+        value = value * 10u + digit;
+    }
+    *limit = value;
+    return value > 0;
 }
 
 int main(int argc, char *argv[])
@@ -50,8 +79,16 @@ int main(int argc, char *argv[])
         usage(stdout);
         return 0;
     }
+    if (argc == 4 && strcmp(argv[1], "--limit") == 0) {
+        uint64_t limit;
+        if (!parse_limit(argv[2], &limit)) {
+            fputs("Wiretap: --limit must be a positive whole number.\n", stderr);
+            return 2;
+        }
+        return preview(argv[3], limit);
+    }
     if (argc == 2 && argv[1][0] != '-') {
-        return preview(argv[1]);
+        return preview(argv[1], 25);
     }
     usage(stderr);
     return 2;
