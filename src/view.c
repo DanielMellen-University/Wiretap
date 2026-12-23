@@ -60,12 +60,13 @@ static void print_row(FILE *out, uint64_t millis, const Packet *packet,
     packet_print_endpoint(out, packet, true);
     fputs(" | ", out);
     packet_print_endpoint(out, packet, false);
-    fprintf(out, " | %s | %" PRIu32 " B | ", protocol, original);
-    if (!recorded || packet->note != NULL || packet->fragmented || !app_print_summary(out, packet)) {
-        row_summary(out, packet);
-    }
+    fprintf(out, " | %s | %" PRIu32 " B", protocol, original);
     if (captured < original) {
         fprintf(out, " (%" PRIu32 " B captured)", captured);
+    }
+    fputs(" | ", out);
+    if (!recorded || packet->note != NULL || packet->fragmented || !app_print_summary(out, packet)) {
+        row_summary(out, packet);
     }
     fputc('\n', out);
 }

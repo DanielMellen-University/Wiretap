@@ -410,13 +410,29 @@ class RecordedViewTests(unittest.TestCase):
         self.assertIn("This packet is incomplete or could not be interpreted.", rows[3])
         self.assertNotIn("example.com", "\n".join(rows[2:]))
 
+    def test_every_captured_prefix_is_safe_and_never_advertises_partial_names(self):
+        frames = [
+            ethernet(ipv4(udp(dns_message(), destination=53))),
+            ethernet(ipv4(tcp(flags=0x18, destination=80, payload=b"GET /private HTTP/1.1\r\n"),
+                          protocol=6)),
+            ethernet(ipv6(tcp(flags=0x18, payload=tls_hello(tls_host_extension(b"tls.example"))),
+                          protocol=6), 0x86DD),
+        ]
+        records = [record(frame[:length], original=len(frame))
+                   for frame in frames for length in range(len(frame))]
+        result = inspect(header() + b"".join(records), "--view-recorded")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(len(result.stdout.splitlines()), len(records) + 1)
+        for forbidden in ("example.com", "tls.example", "/private", "HTTP GET", "advertised"):
+            self.assertNotIn(forbidden, result.stdout)
+
     def test_nanos_and_missing_endpoints(self):
         result = inspect(header(nano=True, linktype=12345) +
                          record(b"synthetic", seconds=5, fraction=456789123, original=11),
                          "--view-recorded")
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertIn("5.456 | - | - | Unknown | 11 B", result.stdout)
-        self.assertIn("9 B captured", result.stdout)
+        self.assertIn("11 B (9 B captured) | This packet is incomplete", result.stdout)
 
 
 class CaptureTests(unittest.TestCase):
