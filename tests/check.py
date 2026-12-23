@@ -58,8 +58,9 @@ def udp(payload=b"", length=None, source=41000, destination=4321):
     return struct.pack("!HHHH", source, destination, length, 0) + payload
 
 
-def tcp(offset=5, flags=0x12):
-    return struct.pack("!HHIIBBHHH", 41000, 443, 0, 0, offset << 4, flags, 4096, 0, 0)
+def tcp(offset=5, flags=0x12, payload=b"", source=41000, destination=443):
+    return (struct.pack("!HHIIBBHHH", source, destination, 0, 0, offset << 4, flags, 4096, 0, 0)
+            + payload)
 
 
 def dns_wire_name(*labels):
@@ -267,6 +268,18 @@ class RecordedViewTests(unittest.TestCase):
         self.assertIn("A DNS server could not answer the request for example.com.", rows[2])
         self.assertIn("A DNS server sent an incomplete reply for example.com.", rows[3])
         self.assertNotIn("private record bytes", result.stdout)
+
+    def test_complete_tcp_dns_message_and_segment_only_fallback(self):
+        query = dns_message(kind=28)
+        framed = struct.pack("!H", len(query)) + query
+        packets = [ethernet(ipv6(tcp(flags=0x18, destination=53, payload=data), protocol=6), 0x86DD)
+                   for data in (framed, framed[:-1], framed + framed)]
+        result = inspect(header() + b"".join(map(record, packets)), "--view-recorded")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        rows = result.stdout.splitlines()[1:]
+        self.assertIn("The sender asked DNS for the address of example.com.", rows[0])
+        self.assertTrue(all("TCP connection" in row for row in rows[1:]))
+        self.assertNotIn("asked DNS", "\n".join(rows[1:]))
 
     def test_nanos_and_missing_endpoints(self):
         result = inspect(header(nano=True, linktype=12345) +

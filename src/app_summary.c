@@ -135,8 +135,20 @@ static bool dns_print(FILE *out, const uint8_t *data, size_t length)
 
 bool app_print_summary(FILE *out, const Packet *packet)
 {
-    return packet->application != NULL && packet->has_ports &&
-        packet->ip_protocol == 17 &&
-        (packet->source_port == 53 || packet->destination_port == 53) &&
-        dns_print(out, packet->application, packet->application_length);
+    const uint8_t *data = packet->application;
+    size_t length = packet->application_length;
+    if (data == NULL || !packet->has_ports ||
+        (packet->source_port != 53 && packet->destination_port != 53)) {
+        return false;
+    }
+    if (packet->ip_protocol == 6) {
+        if (length < 2 || big16(data) != length - 2) {
+            return false; /* No TCP reassembly or ambiguous multiple messages. */
+        }
+        data += 2;
+        length -= 2;
+    } else if (packet->ip_protocol != 17) {
+        return false;
+    }
+    return dns_print(out, data, length);
 }
