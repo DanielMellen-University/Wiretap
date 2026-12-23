@@ -57,6 +57,10 @@ def udp(payload=b"", length=None):
     return struct.pack("!HHHH", 41000, 4321, length, 0) + payload
 
 
+def tcp(offset=5, flags=0x12):
+    return struct.pack("!HHIIBBHHH", 41000, 443, 0, 0, offset << 4, flags, 4096, 0, 0)
+
+
 def inspect(data, *args):
     with tempfile.TemporaryDirectory() as directory:
         path = Path(directory) / "offline capture.pcap"
@@ -243,6 +247,22 @@ class CaptureTests(unittest.TestCase):
             with self.subTest(label=label):
                 result = inspect(header() + record(ethernet(ipv4(payload))))
                 self.assertIn(label, result.stdout)
+
+
+    def test_shows_tcp_ports_and_standard_flags(self):
+        result = inspect(header() + record(ethernet(ipv4(tcp(), protocol=6))))
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("TCP 41000 -> 443 [SYN,ACK]", result.stdout)
+
+    def test_explains_invalid_and_short_tcp_headers(self):
+        cases = ((tcp()[:-1], "truncated TCP header"),
+                 (tcp(offset=4), "invalid TCP header length"),
+                 (tcp(offset=6), "invalid TCP header length"))
+        for data, label in cases:
+            with self.subTest(label=label):
+                result = inspect(header() + record(ethernet(ipv4(data, protocol=6))))
+                self.assertIn(label, result.stdout)
+                self.assertNotIn("41000 -> 443", result.stdout)
 
 
 if __name__ == "__main__":

@@ -23,6 +23,7 @@ typedef struct {
     bool has_ports;
     uint16_t source_port;
     uint16_t destination_port;
+    uint8_t tcp_flags;
 } Packet;
 
 Packet packet_decode(const uint8_t *data, size_t length, uint32_t linktype);

@@ -5,10 +5,42 @@ static uint16_t big16(const uint8_t *bytes)
     return (uint16_t)((uint16_t)(bytes[0] << 8) | (uint16_t)bytes[1]);
 }
 
+static void decode_tcp(Packet *packet, const uint8_t *data,
+                       size_t available, size_t declared)
+{
+    size_t header_bytes;
+
+    packet->transport_name = "TCP";
+    if (packet->later_fragment) {
+        return;
+    }
+    if (available < 20) {
+        packet->note = "truncated TCP header";
+        return;
+    }
+    header_bytes = (size_t)(data[12] >> 4) * 4u;
+    if (header_bytes < 20 || (!packet->fragmented && header_bytes > declared)) {
+        packet->note = "invalid TCP header length";
+        return;
+    }
+    if (available < header_bytes) {
+        packet->note = "truncated TCP options";
+        return;
+    }
+    packet->has_ports = true;
+    packet->source_port = big16(data);
+    packet->destination_port = big16(data + 2);
+    packet->tcp_flags = data[13];
+}
+
 static void decode_transport(Packet *packet, const uint8_t *data,
                              size_t available, size_t declared)
 {
     uint16_t length;
+    if (packet->ip_protocol == 6) {
+        decode_tcp(packet, data, available, declared);
+        return;
+    }
     if (packet->ip_protocol != 17) {
         return;
     }
@@ -156,6 +188,22 @@ static void print_ipv6(FILE *out, const uint8_t *ip)
     }
 }
 
+static void print_tcp_flags(FILE *out, uint8_t flags)
+{
+    static const char *const names[] = {"FIN", "SYN", "RST", "PSH", "ACK", "URG", "ECE", "CWR"};
+    const char *separator = " [";
+
+    for (unsigned bit = 0; bit < 8; ++bit) {
+        if ((flags & (1u << bit)) != 0) {
+            fprintf(out, "%s%s", separator, names[bit]);
+            separator = ",";
+        }
+    }
+    if (flags != 0) {
+        fputc(']', out);
+    }
+}
+
 void packet_print(FILE *out, const Packet *packet)
 {
     if (packet->source_mac != NULL) {
@@ -183,6 +231,9 @@ void packet_print(FILE *out, const Packet *packet)
         if (packet->has_ports) {
             fprintf(out, " %u -> %u", (unsigned)packet->source_port,
                 (unsigned)packet->destination_port);
+            if (packet->ip_protocol == 6) {
+                print_tcp_flags(out, packet->tcp_flags);
+            }
         }
         if (packet->fragmented) {
             fputs(" | fragment", out);
