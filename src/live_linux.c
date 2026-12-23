@@ -22,7 +22,8 @@ static int64_t monotonic_ms(void)
     return (int64_t)now.tv_sec * 1000 + now.tv_nsec / 1000000;
 }
 
-const char *live_platform_capture(const char *selector, FrameList *list)
+const char *live_platform_capture_to(const char *selector, FrameList *list,
+                                     const LiveHooks *hooks)
 {
     unsigned index = if_nametoindex(selector);
     struct sockaddr_ll binding = {0};
@@ -60,6 +61,7 @@ const char *live_platform_capture(const char *selector, FrameList *list)
         socklen_t address_size = sizeof received;
         int64_t now = monotonic_ms();
         int ready;
+        int timeout;
         ssize_t read_bytes;
         uint32_t size;
 
@@ -70,11 +72,23 @@ const char *live_platform_capture(const char *selector, FrameList *list)
         if (now - started >= LIVE_WINDOW_MS) {
             break;
         }
-        ready = poll(&poll_fd, 1, (int)(LIVE_WINDOW_MS - (now - started)));
+        timeout = (int)(LIVE_WINDOW_MS - (now - started));
+        if (hooks != NULL && hooks->poll != NULL) {
+            if (!hooks->poll(hooks->state)) {
+                break;
+            }
+            if ((unsigned)timeout > LIVE_CONTROL_POLL_MS) {
+                timeout = (int)LIVE_CONTROL_POLL_MS;
+            }
+        }
+        ready = poll(&poll_fd, 1, timeout);
         if (ready < 0 && errno == EINTR) {
             continue;
         }
         if (ready == 0) {
+            if (hooks != NULL && hooks->poll != NULL) {
+                continue;
+            }
             break;
         }
         if (ready < 0 || (poll_fd.revents & POLLIN) == 0) {
@@ -96,10 +110,24 @@ const char *live_platform_capture(const char *selector, FrameList *list)
             received.sll_pkttype != PACKET_OUTGOING) {
             continue;
         }
+        now = monotonic_ms();
+        if (now < 0) {
+            error = "Could not read the local capture timer.";
+            break;
+        }
+        if (now - started >= LIVE_WINDOW_MS) {
+            break;
+        }
         size = (uint32_t)read_bytes;
-        live_observe(list, data, size > sizeof data ? (uint32_t)sizeof data : size, size, 1);
+        live_deliver(list, hooks, (uint64_t)(now - started), data,
+                     size > sizeof data ? (uint32_t)sizeof data : size, size, 1);
     }
     (void)close(fd);
     return error;
+}
+
+const char *live_platform_capture(const char *selector, FrameList *list)
+{
+    return live_platform_capture_to(selector, list, NULL);
 }
 #endif
