@@ -3,7 +3,7 @@
 
 #include <string.h>
 
-enum { DNS_NAME_CAP = 254 };
+enum { DNS_NAME_CAP = APP_DNS_NAME_LENGTH };
 
 static uint16_t big16(const uint8_t *p)
 {
@@ -134,6 +134,92 @@ static bool dns_print(FILE *out, const uint8_t *data, size_t length)
         }
     }
     return true;
+}
+
+static char lower_ascii(char ch)
+{
+    return ch >= 'A' && ch <= 'Z' ? (char)(ch - 'A' + 'a') : ch;
+}
+
+static bool dns_host_equal(const char *a, const char *b)
+{
+    while (*a != '\0' && *b != '\0') {
+        if (lower_ascii(*a++) != lower_ascii(*b++)) {
+            return false;
+        }
+    }
+    return *a == *b;
+}
+
+void app_saved_dns_addresses(const Packet *packet, AppSavedDnsAddress answer, void *state)
+{
+    const uint8_t *data = packet->application;
+    size_t length = packet->application_length;
+    size_t pos = 12;
+    size_t first_answer;
+    uint16_t flags, answers, authorities, additional, question_type;
+    char question[DNS_NAME_CAP];
+
+    if (answer == NULL || data == NULL || !packet->has_ports || packet->fragmented ||
+        packet->note != NULL || packet->source_port != 53 || packet->destination_port == 53) {
+        return;
+    }
+    if (packet->ip_protocol == 6) {
+        if (length < 2u || big16(data) != length - 2u) {
+            return;
+        }
+        data += 2;
+        length -= 2;
+    } else if (packet->ip_protocol != 17) {
+        return;
+    }
+    if (length < pos || length > 4096u) {
+        return;
+    }
+    flags = big16(data + 2);
+    answers = big16(data + 6);
+    authorities = big16(data + 8);
+    additional = big16(data + 10);
+    if ((flags & 0x8000u) == 0 || (flags & 0x7a4fu) != 0 || big16(data + 4) != 1 ||
+        answers == 0 || (unsigned long)answers + authorities + additional > 128u ||
+        !dns_name(data, length, &pos, question) || question[0] == '\0' ||
+        length - pos < 4 || big16(data + pos + 2) != 1) {
+        return;
+    }
+    question_type = big16(data + pos);
+    if (question_type != 1 && question_type != 28) {
+        return;
+    }
+    pos += 4;
+    first_answer = pos;
+    if (!dns_records(data, length, &pos, answers) ||
+        !dns_records(data, length, &pos, authorities) ||
+        !dns_records(data, length, &pos, additional) || pos != length) {
+        return;
+    }
+    for (size_t i = 0; question[i] != '\0'; ++i) {
+        question[i] = lower_ascii(question[i]);
+    }
+    pos = first_answer;
+    for (unsigned i = 0; i < answers; ++i) {
+        char owner[DNS_NAME_CAP];
+        uint16_t type, class_id, size;
+        if (!dns_name(data, length, &pos, owner) || length - pos < 10u) {
+            return;
+        }
+        type = big16(data + pos);
+        class_id = big16(data + pos + 2);
+        size = big16(data + pos + 8);
+        pos += 10;
+        if (size > length - pos) {
+            return;
+        }
+        if (class_id == 1 && type == question_type && dns_host_equal(owner, question) &&
+            ((type == 1 && size == 4) || (type == 28 && size == 16))) {
+            answer(state, type == 1 ? 4u : 6u, data + pos, question);
+        }
+        pos += size;
+    }
 }
 
 /* HTTP/1 start-line shape (RFC 9112); never render the request target. */
