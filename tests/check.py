@@ -178,7 +178,7 @@ class CaptureTests(unittest.TestCase):
     def test_marks_short_and_unsupported_link_headers(self):
         result = inspect(header() + record(ethernet()[:13]))
         self.assertIn("truncated Ethernet header", result.stdout)
-        result = inspect(header(linktype=101) + record(ethernet()))
+        result = inspect(header(linktype=147) + record(ethernet()))
         self.assertIn("unsupported link type", result.stdout)
         self.assertNotIn("Ethernet 02", result.stdout)
 
@@ -367,6 +367,19 @@ class CaptureTests(unittest.TestCase):
             result = subprocess.run(command, capture_output=True, text=True, timeout=5)
             self.assertEqual(result.returncode, 1)
             self.assertIn("Not overwriting", result.stderr)
+
+
+    def test_raw_ip_capture_files_use_no_ethernet_header(self):
+        for linktype, blob, family in ((101, ipv4(udp()), "IPv4"),
+                                       (101, ipv6(udp()), "IPv6"),
+                                       (228, ipv4(udp()), "IPv4"),
+                                       (229, ipv6(udp()), "IPv6")):
+            with self.subTest(linktype=linktype, family=family):
+                result = inspect(header(linktype=linktype) + record(blob))
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertIn(family, result.stdout)
+                self.assertIn("UDP 41000 -> 4321", result.stdout)
+                self.assertNotIn("Ethernet", result.stdout)
 
 
 if __name__ == "__main__":

@@ -192,7 +192,20 @@ Packet packet_decode(const uint8_t *data, size_t length, uint32_t linktype)
     Packet packet = {0};
     size_t offset = 14;
 
-    if ((linktype & 0xffffu) != 1u) {
+    uint32_t type = linktype & 0xffffu;
+
+    if (type == 101u || type == 228u || type == 229u) {
+        unsigned version = length != 0 ? data[0] >> 4 : 0;
+        if ((type == 101u && version == 4) || type == 228u) {
+            decode_ipv4(&packet, data, length);
+        } else if ((type == 101u && version == 6) || type == 229u) {
+            decode_ipv6(&packet, data, length);
+        } else {
+            packet.note = "raw IP packet has no supported IP header";
+        }
+        return packet;
+    }
+    if (type != 1u) {
         packet.note = "unsupported link type; no packet decode";
         return packet;
     }
