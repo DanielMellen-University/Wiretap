@@ -21,7 +21,7 @@ bool conversation_key(const Packet *packet, ConversationKey *key, bool *from_a)
                                        (packet->family == 6 && packet->ip_protocol == 58));
     if ((packet->family != 4 && packet->family != 6) || packet->source_ip == NULL ||
         packet->destination_ip == NULL || packet->note != NULL || packet->fragmented ||
-        (!ports && !echo)) {
+        packet->vlan_count > 2u || (!ports && !echo)) {
         return false;
     }
     address_size = packet->family == 4 ? 4u : 16u;
@@ -37,11 +37,17 @@ bool conversation_key(const Packet *packet, ConversationKey *key, bool *from_a)
     key->family = packet->family;
     key->protocol = packet->ip_protocol;
     key->echo_id = echo ? packet->echo_id : 0;
+    key->vlan_count = packet->vlan_count;
+    for (unsigned i = 0; i < 2u; ++i) {
+        key->vlan_ids[i] = i < packet->vlan_count ? packet->vlan_ids[i] : 0;
+    }
     return true;
 }
 
 bool conversation_equal(const ConversationKey *a, const ConversationKey *b)
 {
     return a->family == b->family && a->protocol == b->protocol && a->echo_id == b->echo_id &&
+        a->vlan_count == b->vlan_count && a->vlan_ids[0] == b->vlan_ids[0] &&
+        a->vlan_ids[1] == b->vlan_ids[1] &&
         endpoint_order(&a->a, &b->a) == 0 && endpoint_order(&a->b, &b->b) == 0;
 }

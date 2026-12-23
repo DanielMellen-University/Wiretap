@@ -29,6 +29,14 @@ int main(void)
     CHECK(conversation_key(&packet, &reply, &from_a) && !from_a);
     CHECK(conversation_equal(&request, &reply));
     CHECK(request.a.address[3] == 1 && request.b.address[3] == 2);
+    packet.vlan_count = 1;
+    packet.vlan_ids[0] = 100;
+    CHECK(conversation_key(&packet, &different, &from_a));
+    CHECK(!conversation_equal(&request, &different));
+    CHECK(different.vlan_count == 1 && different.vlan_ids[0] == 100);
+    packet.vlan_ids[0] = 200;
+    CHECK(conversation_key(&packet, &reply, &from_a));
+    CHECK(!conversation_equal(&reply, &different));
     frame[23] = 81;
     packet = packet_decode(frame, sizeof frame, 228);
     CHECK(conversation_key(&packet, &different, &from_a));
