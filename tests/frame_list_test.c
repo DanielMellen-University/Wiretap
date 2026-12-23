@@ -1,6 +1,7 @@
 #include "capture.h"
 #include "live.h"
 #include <stdio.h>
+#include <string.h>
 
 typedef struct {
     unsigned calls;
@@ -60,6 +61,13 @@ static int verify_capture_and_list(const char *path)
 
 int main(int argc, char *argv[])
 {
+    if (strstr(LIVE_LINUX_PERMISSION, "sudo ./build/wiretap") == NULL ||
+        strstr(LIVE_WINDOWS_PERMISSION, "Run as administrator") == NULL ||
+        strstr(LIVE_WINDOWS_PERMISSION, ".\\build\\Release\\wiretap.exe") == NULL ||
+        strstr(LIVE_LINUX_PERMISSION, "--view-recorded") == NULL ||
+        strstr(LIVE_WINDOWS_PERMISSION, "--view-recorded") == NULL) {
+        return 7;
+    }
     if (argc != 2) {
         return 5;
     }

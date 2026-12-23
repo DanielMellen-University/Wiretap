@@ -8,6 +8,14 @@
 #define LIVE_FRAME_CAPACITY 65536u
 #define LIVE_CONTROL_POLL_MS 50u
 
+#define LIVE_LINUX_PERMISSION "Packet capture needs root or CAP_NET_RAW. " \
+    "If you are authorized, run sudo ./build/wiretap to open the picker; " \
+    "otherwise use --view-recorded with a saved PCAP."
+#define LIVE_WINDOWS_PERMISSION "Packet capture needs an administrator terminal. " \
+    "If you are authorized, open Windows Terminal with Run as administrator, " \
+    "then run .\\build\\Release\\wiretap.exe from the repository folder. " \
+    "Otherwise use --view-recorded with a saved PCAP."
+
 typedef struct {
     void *state;
     bool (*poll)(void *state);

@@ -39,15 +39,17 @@ const char *live_platform_capture_to(const char *selector, FrameList *list,
     fd = socket(AF_PACKET, SOCK_RAW, 0);
     if (fd < 0) {
         return errno == EPERM || errno == EACCES ?
-            "Permission denied for local packet capture. Try offline PCAP preview." :
+            LIVE_LINUX_PERMISSION :
             "Could not open the Linux packet socket.";
     }
     binding.sll_family = AF_PACKET;
     binding.sll_protocol = htons(ETH_P_ALL);
     binding.sll_ifindex = (int)index;
     if (bind(fd, (const struct sockaddr *)&binding, sizeof binding) != 0) {
+        error = errno == EPERM || errno == EACCES ? LIVE_LINUX_PERMISSION :
+            "Could not bind packet capture to the selected local interface.";
         (void)close(fd);
-        return "Could not bind packet capture to the selected local interface.";
+        return error;
     }
 
     started = monotonic_ms();

@@ -41,13 +41,14 @@ const char *live_platform_capture_to(const char *selector, FrameList *list,
     handle = socket(AF_INET, SOCK_RAW, IPPROTO_IP);
     if (handle == INVALID_SOCKET) {
         error = WSAGetLastError() == WSAEACCES ?
-            "Permission denied for local packet capture. Try offline PCAP preview." :
+            LIVE_WINDOWS_PERMISSION :
             "Could not open a Windows raw IPv4 socket.";
         (void)WSACleanup();
         return error;
     }
     if (bind(handle, (const struct sockaddr *)&binding, (int)sizeof binding) == SOCKET_ERROR) {
-        error = "Could not bind packet capture to that local IPv4 address.";
+        error = WSAGetLastError() == WSAEACCES ? LIVE_WINDOWS_PERMISSION :
+            "Could not bind packet capture to that local IPv4 address.";
         goto done;
     }
     if (ioctlsocket(handle, FIONBIO, &nonblocking) == SOCKET_ERROR) {
@@ -58,7 +59,7 @@ const char *live_platform_capture_to(const char *selector, FrameList *list,
     if (WSAIoctl(handle, SIO_RCVALL, &capture_mode, (DWORD)sizeof capture_mode,
                   NULL, 0, &returned_bytes, NULL, NULL) == SOCKET_ERROR) {
         error = WSAGetLastError() == WSAEACCES ?
-            "Permission denied for local packet capture. Try offline PCAP preview." :
+            LIVE_WINDOWS_PERMISSION :
             "Windows could not enable IP-level capture on the selected interface.";
         goto done;
     }
