@@ -132,9 +132,13 @@ int pcap_open_command(int argc, char **argv)
         if (allow_options && strcmp(arg, "--") == 0) {
             allow_options = false;
         } else if (allow_options && strcmp(arg, "--filter") == 0 && !options.filtered) {
-            if (++i >= argc || (error = filter_parse(&options.filter, argv[i])) != NULL) {
-                fprintf(stderr, "Wiretap: %s\n", i >= argc ?
-                    "--filter needs a filter expression (try \"tcp port 443\")." : error);
+            if (++i >= argc) {
+                fputs("Wiretap: --filter needs a filter expression (try \"tcp port 443\").\n", stderr);
+                return 2;
+            }
+            error = filter_parse(&options.filter, argv[i]);
+            if (error != NULL) {
+                fprintf(stderr, "Wiretap: %s\n", error);
                 return 2;
             }
             options.filtered = true;

@@ -6,6 +6,12 @@
 #include <inttypes.h>
 #include <string.h>
 
+static int save_error(const char *error)
+{
+    fprintf(stderr, "Wiretap: %s\n", error);
+    return 1;
+}
+
 static int save_selected(const char *input, const char *destination)
 {
     Capture source;
@@ -13,23 +19,23 @@ static int save_selected(const char *input, const char *destination)
     PcapStage stage;
     PcapScan scan;
     PcapCopyResult copied;
-    PcapSourceInfo before, after;
+    PcapSourceInfo before = {0}, after = {0};
     const char *error = pcap_local_read(input, &file);
 
-    if (error == NULL && !pcap_source_info(file, &before)) {
-        (void)fclose(file);
-        error = "Cannot verify the selected saved PCAP file.";
-    }
-    if (error == NULL && before.length > PCAP_SCAN_BYTES) {
-        (void)fclose(file);
-        error = "Save is limited to 64 MiB per file; nothing was exported.";
-    }
-    if (error == NULL) {
-        error = capture_open_stream(&source, file);
-    }
     if (error != NULL) {
-        fprintf(stderr, "Wiretap: %s\n", error);
-        return 1;
+        return save_error(error);
+    }
+    if (!pcap_source_info(file, &before)) {
+        (void)fclose(file);
+        return save_error("Cannot verify the selected saved PCAP file.");
+    }
+    if (before.length > PCAP_SCAN_BYTES) {
+        (void)fclose(file);
+        return save_error("Save is limited to 64 MiB per file; nothing was exported.");
+    }
+    error = capture_open_stream(&source, file);
+    if (error != NULL) {
+        return save_error(error);
     }
     if (!pcap_can_export(&source)) {
         capture_close(&source);
@@ -39,8 +45,7 @@ static int save_selected(const char *input, const char *destination)
     error = pcap_stage_open(&stage, destination);
     if (error != NULL) {
         capture_close(&source);
-        fprintf(stderr, "Wiretap: %s\n", error);
-        return 1;
+        return save_error(error);
     }
     copied = pcap_copy(&source, stage.file, &scan);
     if (copied.error == NULL && (!pcap_source_info(source.file, &after) ||
@@ -60,8 +65,7 @@ static int save_selected(const char *input, const char *destination)
     }
     error = pcap_stage_commit(&stage);
     if (error != NULL) {
-        fprintf(stderr, "Wiretap: %s\n", error);
-        return 1;
+        return save_error(error);
     }
     printf("Saved %" PRIu32 " records in %" PRIu32 " bytes of classic PCAP.\n", scan.records, scan.bytes);
     return 0;

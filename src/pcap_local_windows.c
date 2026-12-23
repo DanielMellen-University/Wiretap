@@ -154,8 +154,8 @@ bool pcap_source_info(FILE *file, PcapSourceInfo *info)
 
 static bool init_private_security(PrivateSecurity *security, HANDLE parent)
 {
-    HANDLE token;
-    DWORD flags, bytes = 0;
+    HANDLE token = NULL;
+    DWORD flags = 0, bytes = 0;
     DWORD acl_bytes;
     PSID sid;
     BOOL received;
@@ -202,9 +202,9 @@ static bool verify_private_security(const WindowsPath *stage)
     ACL *dacl = NULL;
     PSID owner = NULL;
     PSECURITY_DESCRIPTOR descriptor = NULL;
-    SECURITY_DESCRIPTOR_CONTROL control;
-    DWORD revision;
-    ACL_SIZE_INFORMATION size;
+    SECURITY_DESCRIPTOR_CONTROL control = 0;
+    DWORD revision = 0;
+    ACL_SIZE_INFORMATION size = {0};
     void *raw_ace = NULL;
     bool verified = false;
     DWORD status = GetSecurityInfo(stage->handle, SE_FILE_OBJECT,

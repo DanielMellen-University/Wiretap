@@ -33,7 +33,7 @@ static const char shared_parent[] = "wiretap-local-pcap-permission-fixture";
 
 static TOKEN_USER *current_user(void)
 {
-    HANDLE token;
+    HANDLE token = NULL;
     DWORD needed = 0;
     TOKEN_USER *user;
     check(OpenProcessToken(GetCurrentProcess(), TOKEN_QUERY, &token) != FALSE,
@@ -75,8 +75,8 @@ static void check_private_acl(HANDLE file, PSID user)
     PSECURITY_DESCRIPTOR descriptor = NULL;
     ACL *dacl = NULL;
     PSID owner = NULL;
-    DWORD revision;
-    SECURITY_DESCRIPTOR_CONTROL control;
+    DWORD revision = 0;
+    SECURITY_DESCRIPTOR_CONTROL control = 0;
     void *raw_ace = NULL;
     ACCESS_ALLOWED_ACE *ace;
     check(GetSecurityInfo(file, SE_FILE_OBJECT, OWNER_SECURITY_INFORMATION | DACL_SECURITY_INFORMATION,
