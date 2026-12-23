@@ -124,7 +124,9 @@ class FilterUI(unittest.TestCase):
             console.screen(b"Paused: new packets are not kept.", b"Matched 2 of 2 recent rows.", after=start)
             console.screen(b"Capture stopped. Review recent headers", b"Matched 2 of 2 recent rows.",
                            after=start)
-            start = console.send(b"/dns\r")
+            # A fast paste and backspace burst must not shorten the wall-clock review.
+            # Use control bytes that do not create packet history or change the filter.
+            start = console.send(b"/" + b"x\x7f" * 85 + b"dns\r")
             reviewed = console.screen(b"Capture stopped. Review recent headers", b"Filter: dns",
                                       b"Matched 1 of 2 recent rows.", after=start)
             self.assertIn(b"198.51.100.11", reviewed)

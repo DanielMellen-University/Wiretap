@@ -183,8 +183,11 @@ static int run_live(Terminal *terminal, const InterfaceList *list, const Interfa
         if (live_draw(&active)) {
             /* The socket is closed. This only polls keyboard and renders the
              * existing bounded header history, then discards it on exit. */
-            for (unsigned i = 0; i < 150u && terminal_now_ms() - started < 15000u; ++i) {
-                if (!live_input(&active, 100)) {
+            for (unsigned polls = 0; ; ++polls) {
+                uint64_t now = terminal_now_ms();
+                bool clock_ok = started != 0 && now >= started;
+                if ((clock_ok ? now - started >= 15000u : polls >= 150u) ||
+                    !live_input(&active, 100)) {
                     break;
                 }
             }
