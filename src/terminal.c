@@ -99,4 +99,76 @@ TerminalKey terminal_poll(Terminal *terminal, unsigned milliseconds)
     }
     return KEY_NONE;
 }
+#else
+#define WIN32_LEAN_AND_MEAN
+#include <windows.h>
+
+bool terminal_available(void)
+{
+    DWORD mode;
+    return GetConsoleMode(GetStdHandle(STD_INPUT_HANDLE), &mode) != 0 &&
+        GetConsoleMode(GetStdHandle(STD_OUTPUT_HANDLE), &mode) != 0;
+}
+
+bool terminal_start(Terminal *terminal)
+{
+    HANDLE input = GetStdHandle(STD_INPUT_HANDLE);
+    DWORD mode;
+    if (!terminal_available() || GetConsoleMode(input, &mode) == 0 ||
+        SetConsoleMode(input, mode & ~(ENABLE_PROCESSED_INPUT |
+            ENABLE_LINE_INPUT | ENABLE_ECHO_INPUT)) == 0) {
+        return false;
+    }
+    terminal->saved_mode = (uint32_t)mode;
+    terminal->active = true;
+    return true;
+}
+
+void terminal_stop(Terminal *terminal)
+{
+    if (terminal->active) {
+        (void)SetConsoleMode(GetStdHandle(STD_INPUT_HANDLE), (DWORD)terminal->saved_mode);
+        terminal->active = false;
+    }
+}
+
+TerminalKey terminal_poll(Terminal *terminal, unsigned milliseconds)
+{
+    HANDLE input = GetStdHandle(STD_INPUT_HANDLE);
+    for (unsigned i = 0; i < 16; ++i) {
+        INPUT_RECORD event;
+        DWORD count = 0;
+        DWORD wait = WaitForSingleObject(input, i == 0 ? (DWORD)milliseconds : 0);
+        if (wait == WAIT_TIMEOUT) {
+            return KEY_NONE;
+        }
+        if (wait != WAIT_OBJECT_0 ||
+            ReadConsoleInputW(input, &event, 1, &count) == 0 || count != 1) {
+            return KEY_QUIT;
+        }
+        if (event.EventType == KEY_EVENT && event.Event.KeyEvent.bKeyDown) {
+            const KEY_EVENT_RECORD *key = &event.Event.KeyEvent;
+            const DWORD modifiers = key->dwControlKeyState;
+            const WCHAR character = key->uChar.UnicodeChar;
+            if (key->wVirtualKeyCode == VK_UP) {
+                return KEY_UP;
+            }
+            if (key->wVirtualKeyCode == VK_DOWN) {
+                return KEY_DOWN;
+            }
+            if (key->wVirtualKeyCode == 'C' &&
+                (modifiers & (LEFT_CTRL_PRESSED | RIGHT_CTRL_PRESSED)) != 0) {
+                return KEY_QUIT;
+            }
+            if (character > 0 && character < 128 &&
+                (modifiers & (LEFT_ALT_PRESSED | RIGHT_ALT_PRESSED)) == 0) {
+                TerminalKey decoded = terminal_feed(&terminal->keys, (unsigned char)character);
+                if (decoded != KEY_NONE) {
+                    return decoded;
+                }
+            }
+        }
+    }
+    return KEY_NONE;
+}
 #endif
