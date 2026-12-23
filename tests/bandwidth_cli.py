@@ -84,6 +84,32 @@ def test_dns_conflicts(binary, path):
     assert "cache.example" not in ambiguous.stdout and "conflict.example" not in ambiguous.stdout
 
 
+def test_capture_budget(binary, path):
+    data = tcp(1, 2, 31000, 80, 0x02)
+    path.write_bytes(pcap([(1, 0, data)] * 4097))
+    capped = run(binary, "--local", "192.0.2.1", path)
+    assert capped.returncode == 0, capped.stderr
+    assert "4096 eligible of 4096 records (scan limit)" in capped.stdout
+    assert "163840 B | 4096 packets | 192.0.2.2" in capped.stdout
+    maximum = 16 * 1024 * 1024
+    length = maximum - 1
+    with path.open("wb") as file:
+        file.write(struct.pack("<IHHIIII", 0xA1B2C3D4, 2, 4, 0, 0, maximum, 101))
+        for sec in range(4):
+            file.write(struct.pack("<IIII", sec, 0, length, length))
+            file.write(data)
+            file.seek(length - len(data), 1)
+        file.write(struct.pack("<IIII", 5, 0, maximum, maximum))
+    bounded = run(binary, "--local", "192.0.2.1", path)
+    assert bounded.returncode == 0, bounded.stderr
+    assert "4 eligible of 4 records (scan limit)" in bounded.stdout
+    assert "67108860 B | 4 packets" in bounded.stdout
+    path.write_bytes(pcap([(1, 0, data)]) + b"short header")
+    corrupt = run(binary, path)
+    assert corrupt.returncode == 1 and "Packet 2: Incomplete packet header" in corrupt.stderr
+    assert not corrupt.stdout
+
+
 def main(binary):
     with tempfile.TemporaryDirectory() as directory:
         path = pathlib.Path(directory) / "bandwidth.pcap"
@@ -115,6 +141,7 @@ def main(binary):
         assert invalid.returncode == 2 and "numeric IPv4 or IPv6" in invalid.stderr
         test_dns(binary, path)
         test_dns_conflicts(binary, path)
+        test_capture_budget(binary, path)
 
 
 if __name__ == "__main__":
