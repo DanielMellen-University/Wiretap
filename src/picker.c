@@ -168,8 +168,8 @@ static int run_live(Terminal *terminal, const InterfaceList *list, const Interfa
     active.interfaces = list;
     active.selection = selection;
     if (!terminal_screen_start(terminal)) {
-        fputs("Wiretap: live filtering needs a terminal that supports screen updates. Try Windows Terminal or --view-recorded.\n",
-              stderr);
+        fputs("Wiretap: the live filter needs a terminal that supports screen updates. "
+              "Try a regular terminal window or --view-recorded for a saved capture.\n", stderr);
         return 1;
     }
     if (!live_draw(&active)) {
