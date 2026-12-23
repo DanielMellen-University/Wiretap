@@ -8,6 +8,7 @@ static uint16_t big16(const uint8_t *bytes)
 Packet packet_decode(const uint8_t *data, size_t length, uint32_t linktype)
 {
     Packet packet = {0};
+    size_t offset = 14;
 
     if ((linktype & 0xffffu) != 1u) {
         packet.note = "unsupported link type; no packet decode";
@@ -21,6 +22,19 @@ Packet packet_decode(const uint8_t *data, size_t length, uint32_t linktype)
     packet.destination_mac = data;
     packet.source_mac = data + 6;
     packet.ether_type = big16(data + 12);
+    while (packet.ether_type == 0x8100u || packet.ether_type == 0x88a8u) {
+        if (packet.vlan_count == sizeof packet.vlan_ids / sizeof packet.vlan_ids[0]) {
+            packet.note = "more than two VLAN tags; inner packet not decoded";
+            return packet;
+        }
+        if (length - offset < 4) {
+            packet.note = "truncated VLAN tag";
+            return packet;
+        }
+        packet.vlan_ids[packet.vlan_count++] = (uint16_t)(big16(data + offset) & 0x0fffu);
+        packet.ether_type = big16(data + offset + 2);
+        offset += 4;
+    }
     return packet;
 }
 
@@ -38,6 +52,9 @@ void packet_print(FILE *out, const Packet *packet)
         print_mac(out, packet->source_mac);
         fputs(" -> ", out);
         print_mac(out, packet->destination_mac);
+        for (unsigned i = 0; i < packet->vlan_count; ++i) {
+            fprintf(out, " | VLAN %u", (unsigned)packet->vlan_ids[i]);
+        }
         fprintf(out, " | type 0x%04x", (unsigned)packet->ether_type);
     }
     if (packet->note != NULL) {

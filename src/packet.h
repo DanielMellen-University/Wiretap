@@ -10,6 +10,8 @@ typedef struct {
     const uint8_t *source_mac;
     const uint8_t *destination_mac;
     uint16_t ether_type;
+    unsigned vlan_count;
+    uint16_t vlan_ids[2];
 } Packet;
 
 Packet packet_decode(const uint8_t *data, size_t length, uint32_t linktype);

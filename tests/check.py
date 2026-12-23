@@ -154,5 +154,16 @@ class CaptureTests(unittest.TestCase):
         self.assertNotIn("Ethernet 02", result.stdout)
 
 
+    def test_decodes_up_to_two_vlan_tags(self):
+        tags = struct.pack("!HHHH", 0xA02A, 0x8100, 13, 0x0800)
+        result = inspect(header() + record(ethernet(tags, 0x88A8)))
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("VLAN 42 | VLAN 13 | type 0x0800", result.stdout)
+
+    def test_marks_short_vlan_tags(self):
+        result = inspect(header() + record(ethernet(bytes(3), 0x8100)))
+        self.assertIn("truncated VLAN tag", result.stdout)
+
+
 if __name__ == "__main__":
     unittest.main()
