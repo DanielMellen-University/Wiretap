@@ -250,6 +250,24 @@ class RecordedViewTests(unittest.TestCase):
         self.assertIn("A DNS server returned 1 answer for example.com.", rows[0])
         self.assertTrue(all("The sender sent a UDP message" in row for row in rows[1:]))
 
+    def test_dns_negative_replies_and_queries_with_additional_records(self):
+        opt = dns_resource(b"\0", b"", kind=41, record_class=1232)
+        soa = dns_resource(b"\xc0\x0c", b"private record bytes", kind=6)
+        query = dns_message(extra=opt, extra_count=1)
+        missing = dns_message(flags=0x8183, authority=soa, authority_count=1)
+        server_error = dns_message(flags=0x8182)
+        truncated_flag = dns_message(flags=0x8380)
+        packets = [ethernet(ipv4(udp(data, destination=53))) for data in
+                   (query, missing, server_error, truncated_flag)]
+        result = inspect(header() + b"".join(map(record, packets)), "--view-recorded")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        rows = result.stdout.splitlines()[1:]
+        self.assertIn("The sender asked DNS for the address of example.com.", rows[0])
+        self.assertIn("A DNS server reported that example.com does not exist.", rows[1])
+        self.assertIn("A DNS server could not answer the request for example.com.", rows[2])
+        self.assertIn("A DNS server sent an incomplete reply for example.com.", rows[3])
+        self.assertNotIn("private record bytes", result.stdout)
+
     def test_nanos_and_missing_endpoints(self):
         result = inspect(header(nano=True, linktype=12345) +
                          record(b"synthetic", seconds=5, fraction=456789123, original=11),

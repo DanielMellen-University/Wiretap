@@ -86,28 +86,42 @@ static bool dns_print(FILE *out, const uint8_t *data, size_t length)
     uint16_t flags;
     uint16_t answers;
     uint16_t type;
+    uint16_t authorities;
+    uint16_t additional;
     if (length < pos) {
         return false;
     }
     flags = big16(data + 2);
     answers = big16(data + 6);
-    if ((flags & 0x784fu) != 0 || big16(data + 4) != 1 ||
-        big16(data + 8) != 0 || big16(data + 10) != 0 ||
+    authorities = big16(data + 8);
+    additional = big16(data + 10);
+    if ((flags & 0x7840u) != 0 || big16(data + 4) != 1 ||
+        (unsigned long)answers + authorities + additional > 128u ||
         !dns_name(data, length, &pos, name) || name[0] == '\0' ||
         length - pos < 4 || big16(data + pos + 2) != 1) {
         return false;
     }
     type = big16(data + pos);
     pos += 4;
+    if (!dns_records(data, length, &pos, answers) ||
+        !dns_records(data, length, &pos, authorities) ||
+        !dns_records(data, length, &pos, additional) || pos != length) {
+        return false;
+    }
     if ((flags & 0x8000u) != 0) {
-        if (answers == 0 || answers > 128 || !dns_records(data, length, &pos, answers) ||
-            pos != length) {
-            return false;
+        unsigned code = flags & 0x0fu;
+        if ((flags & 0x0200u) != 0) {
+            fprintf(out, "A DNS server sent an incomplete reply for %s.", name);
+        } else if (code == 3u) {
+            fprintf(out, "A DNS server reported that %s does not exist.", name);
+        } else if (code != 0) {
+            fprintf(out, "A DNS server could not answer the request for %s.", name);
+        } else {
+            fprintf(out, "A DNS server returned %u %s for %s.", (unsigned)answers,
+                    answers == 1 ? "answer" : "answers", name);
         }
-        fprintf(out, "A DNS server returned %u %s for %s.", (unsigned)answers,
-                answers == 1 ? "answer" : "answers", name);
     } else {
-        if (answers != 0 || pos != length) {
+        if (answers != 0 || authorities != 0 || (flags & 0x020fu) != 0) {
             return false;
         }
         if (type == 1 || type == 28) {
