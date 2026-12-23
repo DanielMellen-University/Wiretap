@@ -52,6 +52,26 @@ class PcapCli(unittest.TestCase):
         self.assertEqual(self.source.read_bytes(), before)
         self.assert_no_stage()
 
+    def test_open_roundtrip_keeps_order_timestamps_and_metadata(self):
+        packets = (ethernet(ipv4(udp(b"first synthetic packet", destination=4444))),
+                   ethernet(ipv4(udp(b"second synthetic packet", destination=5555))))
+        self.source.write_bytes(header() + b"".join(
+            record(packet, seconds=8 - i, fraction=900000 + i)
+            for i, packet in enumerate(packets)
+        ))
+        saved = self.save()
+        self.assertEqual(saved.returncode, 0, saved.stderr)
+        first = run("open", self.source)
+        second = run("open", self.dest)
+        self.assertEqual(first.returncode, 0, first.stderr)
+        self.assertEqual(second.returncode, 0, second.stderr)
+        self.assertEqual(first.stdout, second.stdout)
+        self.assertEqual(self.source.read_bytes(), self.dest.read_bytes())
+        self.assertIn("1 | 8.900000 s", second.stdout)
+        self.assertIn("2 | 7.900001 s", second.stdout)
+        self.assertIn("UDP 41000 -> 4444", second.stdout)
+        self.assertNotIn("synthetic packet", second.stdout + second.stderr)
+
     def test_will_not_replace_a_file_or_the_input(self):
         self.source.write_bytes(header())
         self.dest.write_bytes(b"existing fixture")

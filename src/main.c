@@ -15,6 +15,7 @@
 static void usage(FILE *out)
 {
     fputs("Usage: wiretap [--summary | --limit N] [--] <file.pcap>\n"
+          "Usage: wiretap open [--] <owned-file.pcap>\n"
           "Usage: wiretap save --authorized [--] <owned-input.pcap> <new-output.pcap>\n"
           "Usage: wiretap [--help | --version | --list-interfaces]\n"
           "Usage: wiretap [--interface <name|number> [--authorized]]\n"
@@ -58,6 +59,9 @@ int main(int argc, char *argv[])
     bool limit_set = false;
     bool options = true;
 
+    if (argc >= 2 && strcmp(argv[1], "open") == 0) {
+        return pcap_open_command(argc - 2, argv + 2);
+    }
     if (argc >= 2 && strcmp(argv[1], "save") == 0) {
         return pcap_save_command(argc - 2, argv + 2);
     }
