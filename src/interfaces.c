@@ -1,5 +1,6 @@
 #include "interfaces.h"
 
+#include <stdlib.h>
 #include <string.h>
 
 #if defined(__linux__)
@@ -82,10 +83,116 @@ const char *interfaces_read(InterfaceList *list)
     return "Interface listing is available on Linux and Windows only.";
 }
 #else
+#define WIN32_LEAN_AND_MEAN
+#ifndef _WIN32_WINNT
+#define _WIN32_WINNT 0x0601
+#endif
+#include <winsock2.h>
+#include <ws2tcpip.h>
+#include <windows.h>
+#include <iphlpapi.h>
+#include <ipifcons.h>
+
+static const char *windows_kind(ULONG type)
+{
+    switch (type) {
+    case IF_TYPE_SOFTWARE_LOOPBACK: return "Loopback";
+    case IF_TYPE_IEEE80211: return "Wi-Fi";
+    case IF_TYPE_ETHERNET_CSMACD: return "Ethernet";
+    case IF_TYPE_TUNNEL: return "Tunnel";
+    default: return "Network adapter";
+    }
+}
+
+static const char *windows_discover(IP_ADAPTER_ADDRESSES **addresses)
+{
+    ULONG size = 16u * 1024u;
+    for (unsigned attempt = 0; attempt < 3 && size <= 1024u * 1024u; ++attempt) {
+        IP_ADAPTER_ADDRESSES *allocation = malloc(size);
+        ULONG result;
+        if (allocation == NULL) {
+            return "Could not allocate the network interface list.";
+        }
+        result = GetAdaptersAddresses(AF_INET, GAA_FLAG_SKIP_ANYCAST |
+            GAA_FLAG_SKIP_MULTICAST | GAA_FLAG_SKIP_DNS_SERVER |
+            GAA_FLAG_INCLUDE_ALL_INTERFACES, NULL, allocation, &size);
+        if (result == NO_ERROR) {
+            *addresses = allocation;
+            return NULL;
+        }
+        free(allocation);
+        if (result == ERROR_NO_DATA) {
+            return NULL;
+        }
+        if (result != ERROR_BUFFER_OVERFLOW) {
+            break;
+        }
+    }
+    return "Could not list network interfaces.";
+}
+
+static void windows_name(Interface *row, const WCHAR *label)
+{
+    if (label == NULL || WideCharToMultiByte(CP_UTF8, 0, label, -1, row->name,
+            (int)sizeof row->name, NULL, NULL) == 0 || row->name[0] == '\0') {
+        (void)snprintf(row->name, sizeof row->name, "%s", row->kind);
+    }
+}
+
+static const struct sockaddr_in *windows_address(const IP_ADAPTER_UNICAST_ADDRESS *address)
+{
+    if (address->Address.lpSockaddr == NULL ||
+        address->Address.iSockaddrLength < (int)sizeof(struct sockaddr_in) ||
+        address->Address.lpSockaddr->sa_family != AF_INET) {
+        return NULL;
+    }
+    return (const struct sockaddr_in *)address->Address.lpSockaddr;
+}
+
+static void windows_row(InterfaceList *list, const IP_ADAPTER_ADDRESSES *entry,
+                        const struct sockaddr_in *address)
+{
+    Interface *row;
+    if (list->count == INTERFACE_LIMIT) {
+        list->truncated = true;
+        return;
+    }
+    row = &list->entries[list->count++];
+    row->kind = windows_kind(entry->IfType);
+    windows_name(row, entry->FriendlyName);
+    if (address != NULL) {
+        const unsigned char *ip = (const unsigned char *)&address->sin_addr;
+        (void)snprintf(row->selector, sizeof row->selector, "%u.%u.%u.%u",
+            (unsigned)ip[0], (unsigned)ip[1], (unsigned)ip[2], (unsigned)ip[3]);
+        row->capturable = entry->OperStatus == IfOperStatusUp &&
+            (ip[0] != 0 || ip[1] != 0 || ip[2] != 0 || ip[3] != 0) && ip[0] < 224;
+    }
+}
+
 const char *interfaces_read(InterfaceList *list)
 {
-    (void)list;
-    return "Interface listing is not yet available on this Windows build.";
+    IP_ADAPTER_ADDRESSES *entries = NULL;
+    const char *error = windows_discover(&entries);
+    if (error != NULL) {
+        return error;
+    }
+    for (const IP_ADAPTER_ADDRESSES *entry = entries;
+         entry != NULL && !list->truncated; entry = entry->Next) {
+        bool found = false;
+        for (const IP_ADAPTER_UNICAST_ADDRESS *unicast = entry->FirstUnicastAddress;
+             unicast != NULL && !list->truncated; unicast = unicast->Next) {
+            const struct sockaddr_in *address = windows_address(unicast);
+            if (address != NULL) {
+                windows_row(list, entry, address);
+                found = true;
+            }
+        }
+        if (!found) {
+            windows_row(list, entry, NULL);
+        }
+    }
+    free(entries);
+    return NULL;
 }
 #endif
 

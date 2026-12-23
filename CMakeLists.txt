@@ -13,7 +13,7 @@ function(wiretap_strict target)
 endfunction()
 wiretap_strict(wiretap)
 if(WIN32)
-    target_link_libraries(wiretap PRIVATE ws2_32)
+    target_link_libraries(wiretap PRIVATE ws2_32 iphlpapi)
 endif()
 
 include(CTest)
