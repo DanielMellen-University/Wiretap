@@ -22,6 +22,8 @@ typedef struct {
 } InterfaceList;
 
 const char *interfaces_read(InterfaceList *list);
+const char *interfaces_select(const InterfaceList *list, const char *input,
+                              const Interface **selected);
 void interfaces_sort(InterfaceList *list);
 void interfaces_print(FILE *out, const InterfaceList *list);
 

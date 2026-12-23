@@ -224,6 +224,62 @@ const char *interfaces_read(InterfaceList *list)
     return error;
 }
 
+static const char *safe_selection(const InterfaceList *list, const Interface *row,
+                                  const Interface **selected)
+{
+    if (!row->capturable || row->selector[0] == '\0') {
+        return "That interface is not available for capture.";
+    }
+    for (size_t i = 0; i < list->count; ++i) {
+        if (&list->entries[i] != row && strcmp(list->entries[i].selector, row->selector) == 0) {
+            return "That capture address belongs to more than one adapter. Choose another interface.";
+        }
+    }
+    *selected = row;
+    return NULL;
+}
+
+const char *interfaces_select(const InterfaceList *list, const char *input,
+                              const Interface **selected)
+{
+    const char *cursor = input;
+    const Interface *match = NULL;
+    size_t number = 0;
+    *selected = NULL;
+    if (*input == '\0') {
+        return "Enter an interface name or number from the list.";
+    }
+    while (*cursor >= '0' && *cursor <= '9') {
+        if (number <= INTERFACE_LIMIT) {
+            number = number * 10u + (size_t)(*cursor - '0');
+        }
+        ++cursor;
+    }
+    if (*cursor == '\0') {
+        if (number == 0 || number > list->count) {
+            return "Interface number is not on the list.";
+        }
+        return safe_selection(list, &list->entries[number - 1u], selected);
+    }
+
+    for (size_t i = 0; i < list->count; ++i) {
+        const Interface *row = &list->entries[i];
+        if (strcmp(row->selector, input) == 0) {
+            return safe_selection(list, row, selected);
+        }
+    }
+    for (size_t i = 0; i < list->count; ++i) {
+        const Interface *row = &list->entries[i];
+        if (strcmp(row->name, input) == 0) {
+            if (match != NULL) {
+                return "That name matches more than one interface. Choose a number from the list.";
+            }
+            match = row;
+        }
+    }
+    return match == NULL ? "Interface name is not on the list." : safe_selection(list, match, selected);
+}
+
 /* Device labels are system input: don't allow them to send terminal controls. */
 static void label_print(FILE *out, const char *label)
 {
