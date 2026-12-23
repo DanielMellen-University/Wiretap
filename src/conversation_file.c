@@ -2,12 +2,13 @@
 #include "capture.h"
 
 #include <stdlib.h>
+#include <sys/types.h>
 #include <sys/stat.h>
 
 static bool regular_file(const char *path)
 {
 #if defined(_WIN32)
-    struct _stat64 info;
+    struct __stat64 info;
     return _stat64(path, &info) == 0 && (info.st_mode & _S_IFMT) == _S_IFREG;
 #else
     struct stat info;
