@@ -92,6 +92,9 @@ static void decode_transport(Packet *packet, const uint8_t *data,
     packet->destination_port = big16(data + 2);
     if (!packet->fragmented && available < length) {
         packet->note = "truncated UDP datagram";
+    } else if (!packet->fragmented && available == declared && length > 8) {
+        packet->application = data + 8;
+        packet->application_length = (size_t)length - 8u;
     }
 }
 

@@ -23,5 +23,18 @@ int main(void)
     frame[6] = 0x20;
     packet = packet_decode(frame, sizeof frame, 228);
     CHECK(packet.application == NULL && packet.application_length == 0);
+    frame[6] = 0;
+    frame[9] = 17;
+    frame[24] = 0;
+    frame[25] = 11;
+    packet = packet_decode(frame, sizeof frame, 228);
+    CHECK(packet.application == frame + 28 && packet.application_length == 3);
+    packet = packet_decode(frame, 30, 228);
+    CHECK(packet.application == NULL && packet.application_length == 0);
+    packet = packet_decode(frame, 46, 228);
+    CHECK(packet.application == NULL && packet.application_length == 0);
+    frame[6] = 0x20;
+    packet = packet_decode(frame, sizeof frame, 228);
+    CHECK(packet.application == NULL && packet.application_length == 0);
     return 0;
 }
