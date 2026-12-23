@@ -5,6 +5,7 @@
 #include "picker.h"
 #include "summary.h"
 #include "view.h"
+#include "conversation_view.h"
 #include <inttypes.h>
 #include <stdio.h>
 #include <string.h>
@@ -16,6 +17,7 @@ static void usage(FILE *out)
           "Usage: wiretap [--interface <name|number> [--authorized]]\n"
           "Usage: wiretap --pick-interface\n"
           "Usage: wiretap --view-recorded <file.pcap>\n"
+          "Usage: wiretap --follow-record <packet-number> <file.pcap>\n"
           "Usage: wiretap --capture-summary <local-interface> --authorized\n", out);
 }
 
@@ -135,6 +137,14 @@ int main(int argc, char *argv[])
     }
     if (argc == 3 && strcmp(argv[1], "--view-recorded") == 0) {
         return view_recorded(argv[2]);
+    }
+    if (argc >= 2 && strcmp(argv[1], "--follow-record") == 0) {
+        uint64_t selected;
+        if (argc != 4 || !parse_limit(argv[2], &selected) || selected > UINT32_MAX) {
+            fputs("Wiretap: --follow-record needs a positive packet number and a saved PCAP file.\n", stderr);
+            return 2;
+        }
+        return conversation_view_record(argv[3], (uint32_t)selected);
     }
     if (argc == 2 && strcmp(argv[1], "--list-interfaces") == 0) {
         InterfaceList list = {0};
