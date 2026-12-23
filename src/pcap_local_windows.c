@@ -71,6 +71,11 @@ static bool resolve_path(WindowsPath *path, const char *name, bool output)
         !pin_directory(path, root)) {
         return false;
     }
+    for (char *p = path->full; *p != '\0'; ++p) {
+        if (*p == '/') {
+            *p = '\\';
+        }
+    }
     for (char *p = path->full + 3; *p != '\0'; ++p) {
         if (*p == '\\') {
             bool pinned;
@@ -122,6 +127,20 @@ const char *pcap_local_read(const char *name, FILE **file)
     }
     *file = try_stream(handle, false);
     return *file != NULL ? NULL : "Cannot read the selected saved PCAP file.";
+}
+
+bool pcap_source_info(FILE *file, PcapSourceInfo *info)
+{
+    intptr_t native = _get_osfhandle(_fileno(file));
+    BY_HANDLE_FILE_INFORMATION source;
+    if (native == -1 || !GetFileInformationByHandle((HANDLE)native, &source)) {
+        return false;
+    }
+    *info = (PcapSourceInfo){0};
+    info->length = ((uint64_t)source.nFileSizeHigh << 32) | source.nFileSizeLow;
+    info->stamps[0] = source.ftLastWriteTime.dwHighDateTime;
+    info->stamps[1] = source.ftLastWriteTime.dwLowDateTime;
+    return true;
 }
 
 static void discard(HANDLE handle)

@@ -13,8 +13,17 @@ static int save_selected(const char *input, const char *destination)
     PcapStage stage;
     PcapScan scan;
     PcapCopyResult copied;
+    PcapSourceInfo before, after;
     const char *error = pcap_local_read(input, &file);
 
+    if (error == NULL && !pcap_source_info(file, &before)) {
+        (void)fclose(file);
+        error = "Cannot verify the selected saved PCAP file.";
+    }
+    if (error == NULL && before.length > PCAP_SCAN_BYTES) {
+        (void)fclose(file);
+        error = "Save is limited to 64 MiB per file; nothing was exported.";
+    }
     if (error == NULL) {
         error = capture_open_stream(&source, file);
     }
@@ -34,6 +43,11 @@ static int save_selected(const char *input, const char *destination)
         return 1;
     }
     copied = pcap_copy(&source, stage.file, &scan);
+    if (copied.error == NULL && (!pcap_source_info(source.file, &after) ||
+        before.length != after.length || scan.bytes != after.length ||
+        memcmp(before.stamps, after.stamps, sizeof before.stamps) != 0)) {
+        copied.error = "The selected PCAP changed while it was read; nothing was exported.";
+    }
     capture_close(&source);
     if (copied.error != NULL) {
         pcap_stage_abort(&stage);

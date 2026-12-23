@@ -68,6 +68,27 @@ const char *pcap_local_read(const char *name, FILE **file)
     return NULL;
 }
 
+bool pcap_source_info(FILE *file, PcapSourceInfo *info)
+{
+    struct stat stat;
+    if (fstat(fileno(file), &stat) != 0 || !S_ISREG(stat.st_mode) || stat.st_size < 0) {
+        return false;
+    }
+    info->length = (uint64_t)stat.st_size;
+#if defined(__APPLE__)
+    info->stamps[0] = (uint64_t)stat.st_mtimespec.tv_sec;
+    info->stamps[1] = (uint64_t)stat.st_mtimespec.tv_nsec;
+    info->stamps[2] = (uint64_t)stat.st_ctimespec.tv_sec;
+    info->stamps[3] = (uint64_t)stat.st_ctimespec.tv_nsec;
+#else
+    info->stamps[0] = (uint64_t)stat.st_mtim.tv_sec;
+    info->stamps[1] = (uint64_t)stat.st_mtim.tv_nsec;
+    info->stamps[2] = (uint64_t)stat.st_ctim.tv_sec;
+    info->stamps[3] = (uint64_t)stat.st_ctim.tv_nsec;
+#endif
+    return true;
+}
+
 void pcap_stage_abort(PcapStage *output)
 {
     PosixStage *stage = output->state;
