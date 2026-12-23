@@ -34,5 +34,16 @@ int main(void)
     CHECK(recalled.application == NULL && recalled.application_length == 0);
     CHECK(recalled.source_port == 12345 && recalled.destination_port == 443);
     CHECK(row.metadata.source_ip == NULL && row.metadata.destination_ip == NULL);
+    {
+        LiveRows list = {0};
+        CHECK(live_rows_at(&list, 0) == NULL);
+        for (size_t i = 0; i < LIVE_ROW_LIMIT + 4u; ++i) {
+            live_rows_push(&list, &packet, (uint64_t)i, 20, 21);
+        }
+        CHECK(list.count == LIVE_ROW_LIMIT && list.next == 4);
+        CHECK(live_rows_at(&list, 0)->time_ms == 4);
+        CHECK(live_rows_at(&list, LIVE_ROW_LIMIT - 1)->time_ms == LIVE_ROW_LIMIT + 3u);
+        CHECK(live_rows_at(&list, LIVE_ROW_LIMIT) == NULL);
+    }
     return 0;
 }

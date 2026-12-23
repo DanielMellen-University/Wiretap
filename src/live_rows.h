@@ -15,10 +15,21 @@ typedef struct {
     uint32_t original;
 } LiveRow;
 
+enum { LIVE_ROW_LIMIT = 16 };
+
+typedef struct {
+    LiveRow slots[LIVE_ROW_LIMIT];
+    size_t count;
+    size_t next;
+} LiveRows;
+
 /* Copy only display/matching header metadata, never the frame bytes. */
 void live_row_copy(LiveRow *row, const Packet *packet, uint64_t time_ms,
                    uint32_t captured, uint32_t original);
 /* Borrow address fields owned by this row; the row must remain alive. */
 Packet live_row_packet(const LiveRow *row);
+void live_rows_push(LiveRows *list, const Packet *packet, uint64_t time_ms,
+                    uint32_t captured, uint32_t original);
+const LiveRow *live_rows_at(const LiveRows *list, size_t age);
 
 #endif

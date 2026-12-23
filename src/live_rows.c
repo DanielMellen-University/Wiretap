@@ -61,3 +61,21 @@ Packet live_row_packet(const LiveRow *row)
     }
     return packet;
 }
+
+void live_rows_push(LiveRows *list, const Packet *packet, uint64_t time_ms,
+                    uint32_t captured, uint32_t original)
+{
+    live_row_copy(&list->slots[list->next], packet, time_ms, captured, original);
+    list->next = (list->next + 1) % LIVE_ROW_LIMIT;
+    if (list->count < LIVE_ROW_LIMIT) {
+        ++list->count;
+    }
+}
+
+const LiveRow *live_rows_at(const LiveRows *list, size_t age)
+{
+    if (age >= list->count) {
+        return NULL;
+    }
+    return &list->slots[(list->next + LIVE_ROW_LIMIT - list->count + age) % LIVE_ROW_LIMIT];
+}
