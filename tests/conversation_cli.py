@@ -48,6 +48,19 @@ def main(binary):
         assert "21.999999955 s | A -> B" in rows[0]
         assert "22.000000123 s | B -> A" in rows[2]
         assert "private-sentinel" not in result.stdout
+        assert follow(binary, 6, path).returncode == 1
+        for bad in ("0", "-1", "1x", "4294967296"):
+            invalid = follow(binary, bad, path)
+            assert invalid.returncode == 2 and "positive packet number" in invalid.stderr
+        nonfile = follow(binary, 1, directory)
+        assert nonfile.returncode == 1 and "regular saved PCAP" in nonfile.stderr
+        path.write_bytes(pcap([(1, 0, b"")]))
+        invalid = follow(binary, 1, path)
+        assert invalid.returncode == 1 and "no supported conversation" in invalid.stderr
+        path.write_bytes(pcap([(1, 0, tcp(1, 2, 31000, 80, 0x02))]) + b"bad")
+        invalid = follow(binary, 1, path)
+        assert invalid.returncode == 1 and "Incomplete packet header" in invalid.stderr
+        assert not invalid.stdout
 
 
 if __name__ == "__main__":
