@@ -8,7 +8,7 @@ Keep each PR focused, reviewable and covered by tests. Use synthetic capture fix
 | WT-002 | Interface picker and bounded live packet view (done, #3) |
 | WT-003 | Plain-English packet summaries: DNS, HTTP, TCP, UDP, ICMP/ping and TLS SNI (done, #4) |
 | WT-004 | Live filter by protocol, IP, or port (done, #5) |
-| WT-005 | Follow a conversation |
+| WT-005 | Follow a conversation (done, #6) |
 | WT-006 | Packet layers and raw hex bytes view |
 | WT-007 | Save and open Wireshark-readable .pcap files |
 | WT-008 | Top bandwidth users |
