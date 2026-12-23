@@ -236,6 +236,20 @@ class RecordedViewTests(unittest.TestCase):
         self.assertIn("The sender sent a UDP message", result.stdout)
         self.assertNotIn("not displayed", result.stdout)
 
+    def test_saved_dns_accepts_backward_owner_compression_and_rejects_other_pointers(self):
+        question = dns_message(flags=0x8180, answer_count=1)
+        self_offset = len(question)
+        names = [b"\xc0\x0c", bytes((0xC0, self_offset)), b"\xc0\xff", b"\xc0"]
+        packets = []
+        for index, name in enumerate(names):
+            answer = dns_resource(name, bytes([192, 0, 2, 42])) if index != 3 else name
+            packets.append(ethernet(ipv4(udp(question + answer, source=53))))
+        result = inspect(header() + b"".join(map(record, packets)), "--view-recorded")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        rows = result.stdout.splitlines()[1:]
+        self.assertIn("A DNS server returned 1 answer for example.com.", rows[0])
+        self.assertTrue(all("The sender sent a UDP message" in row for row in rows[1:]))
+
     def test_nanos_and_missing_endpoints(self):
         result = inspect(header(nano=True, linktype=12345) +
                          record(b"synthetic", seconds=5, fraction=456789123, original=11),

@@ -16,13 +16,34 @@ static bool label_byte(uint8_t byte)
 static bool dns_name(const uint8_t *data, size_t length, size_t *pos, char *out)
 {
     size_t used = 0;
-    while (*pos < length) {
-        size_t label = data[(*pos)++];
+    size_t cursor = *pos;
+    unsigned jumps = 0;
+    while (cursor < length) {
+        size_t label = data[cursor++];
+        if ((label & 0xc0u) == 0xc0u) {
+            size_t target;
+            if (cursor == length || jumps == 16) {
+                return false;
+            }
+            target = ((label & 0x3fu) << 8) | data[cursor];
+            if (target < 12 || target >= cursor - 1) {
+                return false;
+            }
+            if (jumps == 0) {
+                *pos = cursor + 1;
+            }
+            ++jumps;
+            cursor = target;
+            continue;
+        }
         if (label == 0) {
+            if (jumps == 0) {
+                *pos = cursor;
+            }
             out[used] = '\0';
             return true;
         }
-        if (label > 63 || label > length - *pos ||
+        if (label > 63 || label > length - cursor ||
             label + (used != 0 ? 1u : 0u) >= DNS_NAME_CAP - used) {
             return false;
         }
@@ -30,7 +51,7 @@ static bool dns_name(const uint8_t *data, size_t length, size_t *pos, char *out)
             out[used++] = '.';
         }
         for (size_t i = 0; i < label; ++i) {
-            uint8_t byte = data[(*pos)++];
+            uint8_t byte = data[cursor++];
             if (!label_byte(byte)) {
                 return false;
             }
