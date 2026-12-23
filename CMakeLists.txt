@@ -12,7 +12,7 @@ else()
     set(wiretap_pcap_local src/pcap_local_posix.c)
 endif()
 
-set(wiretap_ui_sources src/main.c src/capture.c src/pcap_write.c src/pcap_scan.c src/pcap_copy.c src/pcap_path.c ${wiretap_pcap_local} src/packet.c src/summary.c src/frame_list.c
+set(wiretap_ui_sources src/main.c src/capture.c src/pcap_write.c src/pcap_scan.c src/pcap_copy.c src/pcap_path.c src/pcap_save.c ${wiretap_pcap_local} src/packet.c src/summary.c src/frame_list.c
     src/live.c src/interfaces.c ${wiretap_linux_framing} src/view.c src/app_summary.c src/app_tls.c src/terminal.c src/picker.c
     src/filter.c src/filter_edit.c src/live_rows.c src/conversation.c src/conversation_file.c src/conversation_render.c src/conversation_view.c src/conversation_text.c src/bandwidth.c src/bandwidth_view.c src/bandwidth_scope.c src/bandwidth_file.c src/bandwidth_labels.c)
 add_executable(wiretap ${wiretap_ui_sources} src/live_linux.c src/live_windows.c)
