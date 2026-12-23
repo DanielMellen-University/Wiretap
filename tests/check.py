@@ -21,6 +21,12 @@ def header(order="<", nano=False, snaplen=65535, linktype=1, version=(2, 4)):
     return struct.pack(order + "IHHIIII", magic, *version, 0, 0, snaplen, linktype)
 
 
+def record(data, order="<", seconds=1, fraction=0, original=None):
+    if original is None:
+        original = len(data)
+    return struct.pack(order + "IIII", seconds, fraction, len(data), original) + data
+
+
 def inspect(data, *args):
     with tempfile.TemporaryDirectory() as directory:
         path = Path(directory) / "offline capture.pcap"
@@ -75,6 +81,31 @@ class CaptureTests(unittest.TestCase):
             result = run(Path(directory) / "missing.pcap")
         self.assertEqual(result.returncode, 1)
         self.assertIn("Cannot open capture file", result.stderr)
+
+
+    def test_reads_records_in_both_byte_orders(self):
+        for order in ("<", ">"):
+            result = inspect(header(order) + record(b"sample", order) + record(b"", order))
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertIn("Packets read: 2", result.stdout)
+
+    def test_reports_incomplete_record_by_index(self):
+        for tail, problem in ((record(b"")[:15], "Incomplete packet header"),
+                              (record(b"abc")[:-1], "Incomplete packet bytes")):
+            result = inspect(header() + record(b"sample") + tail)
+            self.assertEqual(result.returncode, 1)
+            self.assertIn(f"Packet 2: {problem}", result.stderr)
+
+    def test_rejects_inconsistent_and_unbounded_record_lengths(self):
+        for capture in (header(snaplen=4) + record(b"sample"),
+                        header() + record(b"sample", original=4)):
+            result = inspect(capture)
+            self.assertEqual(result.returncode, 1)
+            self.assertIn("Invalid packet lengths", result.stderr)
+        size = 16 * 1024 * 1024 + 1
+        result = inspect(header(snaplen=size) + struct.pack("<IIII", 1, 0, size, size))
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("16 MiB per-packet limit", result.stderr)
 
 
 if __name__ == "__main__":

@@ -11,6 +11,9 @@ static void usage(FILE *out)
 static int preview(const char *path)
 {
     Capture capture;
+    Record record;
+    CaptureNext next;
+    uint64_t count = 0;
     const char *error = capture_open(&capture, path);
 
     if (error != NULL) {
@@ -22,7 +25,15 @@ static int preview(const char *path)
         capture.little_endian ? "little" : "big",
         capture.nanoseconds ? "nanosecond" : "microsecond",
         capture.snaplen, capture.linktype);
+    while ((next = capture_next(&capture, &record, &error)) == CAPTURE_NEXT_OK) {
+        ++count;
+    }
     capture_close(&capture);
+    if (next == CAPTURE_NEXT_ERROR) {
+        fprintf(stderr, "Wiretap: Packet %" PRIu64 ": %s\n", count + 1, error);
+        return 1;
+    }
+    printf("Packets read: %" PRIu64 "\n", count);
     return 0;
 }
 

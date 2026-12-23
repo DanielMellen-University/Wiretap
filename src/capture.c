@@ -1,5 +1,8 @@
 #include "capture.h"
+#include <stdlib.h>
 #include <string.h>
+
+#define MAX_CAPTURE_BYTES (16u * 1024u * 1024u)
 
 static uint16_t read16(const uint8_t *bytes, bool little)
 {
@@ -78,8 +81,55 @@ const char *capture_open(Capture *capture, const char *path)
 
 void capture_close(Capture *capture)
 {
+    free(capture->buffer);
+    capture->buffer = NULL;
+    capture->buffer_size = 0;
     if (capture->file != NULL) {
         (void)fclose(capture->file);
         capture->file = NULL;
     }
+}
+
+CaptureNext capture_next(Capture *capture, Record *record, const char **error)
+{
+    uint8_t header[16];
+    size_t count = fread(header, 1, sizeof header, capture->file);
+
+    if (count != sizeof header) {
+        if (count == 0 && feof(capture->file) && !ferror(capture->file)) {
+            return CAPTURE_NEXT_END;
+        }
+        *error = ferror(capture->file) ? "Cannot read packet header." :
+            "Incomplete packet header (expected 16 bytes).";
+        return CAPTURE_NEXT_ERROR;
+    }
+    record->seconds = read32(header, capture->little_endian);
+    record->fraction = read32(header + 4, capture->little_endian);
+    record->captured = read32(header + 8, capture->little_endian);
+    record->original = read32(header + 12, capture->little_endian);
+    if (record->captured > capture->snaplen || record->captured > record->original) {
+        *error = "Invalid packet lengths: captured length exceeds snapshot or original length.";
+        return CAPTURE_NEXT_ERROR;
+    }
+    if (record->captured > MAX_CAPTURE_BYTES) {
+        *error = "Packet exceeds Wiretap's 16 MiB per-packet limit.";
+        return CAPTURE_NEXT_ERROR;
+    }
+    if ((size_t)record->captured > capture->buffer_size) {
+        uint8_t *buffer = realloc(capture->buffer, (size_t)record->captured);
+        if (buffer == NULL) {
+            *error = "Not enough memory to read this packet.";
+            return CAPTURE_NEXT_ERROR;
+        }
+        capture->buffer = buffer;
+        capture->buffer_size = (size_t)record->captured;
+    }
+    if (record->captured != 0 && fread(capture->buffer, 1,
+            (size_t)record->captured, capture->file) != (size_t)record->captured) {
+        *error = ferror(capture->file) ? "Cannot read packet bytes." :
+            "Incomplete packet bytes (file ended inside a packet).";
+        return CAPTURE_NEXT_ERROR;
+    }
+    record->data = capture->buffer;
+    return CAPTURE_NEXT_OK;
 }
