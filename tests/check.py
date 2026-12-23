@@ -392,6 +392,24 @@ class RecordedViewTests(unittest.TestCase):
         viewed = inspect(data, "--view-recorded")
         self.assertIn("asked DNS for the address of example.com.", viewed.stdout)
 
+    def test_application_summary_respects_vlan_ip_options_and_ipv6_fragment_bounds(self):
+        payload = udp(dns_message(), destination=53)
+        v4_vlan = ethernet(struct.pack("!HH", 7, 0x0800)
+                           + ipv4(payload, options=bytes(4)), 0x8100)
+        v6_hop = ethernet(ipv6(bytes((17, 0)) + bytes(6) + payload, protocol=0), 0x86DD)
+        v6_frag = ethernet(ipv6(bytes((17, 0, 0, 1)) + bytes(4) + payload, protocol=44), 0x86DD)
+        duplicate = (bytes((44, 0, 0, 1)) + bytes(4) + bytes((17, 0, 0, 0))
+                     + bytes(4) + payload)
+        v6_dup = ethernet(ipv6(duplicate, protocol=44), 0x86DD)
+        result = inspect(header() + b"".join(map(record, (v4_vlan, v6_hop, v6_frag, v6_dup))),
+                         "--view-recorded")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        rows = result.stdout.splitlines()[1:]
+        self.assertTrue(all("asked DNS for the address of example.com." in row for row in rows[:2]))
+        self.assertIn("This packet is one piece of a larger packet.", rows[2])
+        self.assertIn("This packet is incomplete or could not be interpreted.", rows[3])
+        self.assertNotIn("example.com", "\n".join(rows[2:]))
+
     def test_nanos_and_missing_endpoints(self):
         result = inspect(header(nano=True, linktype=12345) +
                          record(b"synthetic", seconds=5, fraction=456789123, original=11),

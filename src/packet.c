@@ -144,6 +144,7 @@ static void decode_ipv6(Packet *packet, const uint8_t *data, size_t length)
     size_t declared;
     size_t available;
     unsigned extensions = 0;
+    bool seen_fragment = false;
 
     if (length < 40) {
         packet->note = "truncated IPv6 header";
@@ -185,6 +186,11 @@ static void decode_ipv6(Packet *packet, const uint8_t *data, size_t length)
         packet->ip_protocol = data[0];
         if (fragment) {
             uint16_t flags = big16(data + 2);
+            if (seen_fragment) {
+                packet->note = "more than one IPv6 fragment header";
+                return;
+            }
+            seen_fragment = true;
             packet->later_fragment = (flags & 0xfff8u) != 0;
             packet->fragmented = packet->later_fragment || (flags & 1u) != 0;
             if (packet->later_fragment) {
