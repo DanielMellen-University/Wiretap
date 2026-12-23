@@ -125,6 +125,13 @@ if(BUILD_TESTING)
     endif()
     add_test(NAME wiretap-pcap-cli COMMAND "${Python3_EXECUTABLE}"
         "${CMAKE_CURRENT_SOURCE_DIR}/tests/pcap_cli.py" "$<TARGET_FILE:wiretap>")
+    find_program(WIRETAP_TSHARK NAMES tshark)
+    if(WIRETAP_TSHARK)
+        add_test(NAME wiretap-pcap-tshark COMMAND "${Python3_EXECUTABLE}"
+            "${CMAKE_CURRENT_SOURCE_DIR}/tests/pcap_tshark.py" "$<TARGET_FILE:wiretap>" "${WIRETAP_TSHARK}")
+    else()
+        message(STATUS "tshark not found: using standalone PCAP byte-level fixtures")
+    endif()
     add_test(NAME wiretap-bandwidth-cli COMMAND "${Python3_EXECUTABLE}"
         "${CMAKE_CURRENT_SOURCE_DIR}/tests/bandwidth_cli.py" "$<TARGET_FILE:wiretap>")
     add_test(NAME wiretap-conversation-cli COMMAND "${Python3_EXECUTABLE}"
