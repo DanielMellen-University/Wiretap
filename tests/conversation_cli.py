@@ -31,7 +31,7 @@ def follow(binary, ordinal, path):
                           capture_output=True, text=True, timeout=8)
 
 
-def main(binary):
+def main(binary, buffer_test):
     with tempfile.TemporaryDirectory() as directory:
         path = pathlib.Path(directory) / "conversation.pcap"
         path.write_bytes(pcap([
@@ -41,6 +41,8 @@ def main(binary):
             (22, 123, tcp(1, 2, 31000, 80, 0x18, b"private-sentinel")),
             (22, 122, tcp(1, 2, 31000, 80, 0x10)),
         ]))
+        retained = subprocess.run([buffer_test, str(path)], capture_output=True, text=True, timeout=8)
+        assert retained.returncode == 0, retained.stderr
         result = follow(binary, 1, path)
         assert result.returncode == 0, result.stderr
         assert "TCP | A: 192.0.2.1:31000 | B: 192.0.2.2:80" in result.stdout
@@ -99,4 +101,4 @@ def main(binary):
 
 
 if __name__ == "__main__":
-    main(sys.argv[1])
+    main(sys.argv[1], sys.argv[2])

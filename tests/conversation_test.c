@@ -7,13 +7,42 @@
     fprintf(stderr, "line %d: %s\n", __LINE__, #condition); return 1; \
 } } while (0)
 
-int main(void)
+static int check_review_buffers(const char *path)
+{
+    ConversationFile index;
+    ConversationText text[1];
+    const ConversationEvent *events[1];
+    ConversationEvent mismatch;
+    CHECK(conversation_load(path, &index) == NULL);
+    CHECK(index.capture.file != NULL && index.count > 0);
+    CHECK(index.capture.buffer == NULL && index.capture.buffer_size == 0);
+    events[0] = &index.events[0];
+    CHECK(conversation_read_previews(&index, events, 1, text));
+    CHECK(index.capture.buffer == NULL && index.capture.buffer_size == 0);
+    mismatch = index.events[0];
+    ++mismatch.seconds;
+    events[0] = &mismatch;
+    CHECK(!conversation_read_previews(&index, events, 1, text));
+    CHECK(index.capture.buffer == NULL && index.capture.buffer_size == 0);
+    mismatch = index.events[0];
+    mismatch.ordinal = index.scanned + 1u;
+    CHECK(!conversation_read_previews(&index, events, 1, text));
+    CHECK(index.capture.buffer == NULL && index.capture.buffer_size == 0);
+    conversation_close(&index);
+    CHECK(index.capture.file == NULL);
+    return 0;
+}
+
+int main(int argc, char **argv)
 {
     uint8_t frame[40] = {0x45};
     ConversationKey request, reply, different;
     bool from_a;
     ConversationEvent event;
     Packet packet;
+    if (argc == 2) {
+        return check_review_buffers(argv[1]);
+    }
     frame[3] = 40;
     frame[9] = 6;
     frame[12] = 10;
