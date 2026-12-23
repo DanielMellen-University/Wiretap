@@ -143,7 +143,7 @@ class RecordedViewTests(unittest.TestCase):
         self.assertIn("reset a TCP connection from port 41000 to port 443.", result.stdout)
         self.assertIn("sent an update on a TCP connection from port 41000 to port 443.", result.stdout)
         self.assertIn("Datagram, port 41000 to 4321", result.stdout)
-        self.assertIn("Ping request", result.stdout)
+        self.assertIn("can be reached (ping request).", result.stdout)
 
     def test_generic_explanations_for_short_unknown_and_fragmented_packets(self):
         packets = [
@@ -157,6 +157,21 @@ class RecordedViewTests(unittest.TestCase):
         self.assertIn("This packet is incomplete or could not be interpreted.", rows[0])
         self.assertIn("No further details were identified for this packet.", rows[1])
         self.assertIn("This packet is one piece of a larger packet.", rows[2])
+
+    def test_ipv4_and_ipv6_ping_requests_and_replies(self):
+        packets = [
+            ethernet(ipv4(bytes([8, 0]) + bytes(6), protocol=1)),
+            ethernet(ipv4(bytes([0, 0]) + bytes(6), protocol=1)),
+            ethernet(ipv6(bytes([128, 0]) + bytes(6), protocol=58), 0x86DD),
+            ethernet(ipv6(bytes([129, 0]) + bytes(6), protocol=58), 0x86DD),
+            ethernet(ipv6(bytes([128, 1]) + bytes(6), protocol=58), 0x86DD),
+        ]
+        result = inspect(header() + b"".join(map(record, packets)), "--view-recorded")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        rows = result.stdout.splitlines()[1:]
+        self.assertTrue(all("can be reached (ping request)." in rows[i] for i in (0, 2)))
+        self.assertTrue(all("can be reached (ping reply)." in rows[i] for i in (1, 3)))
+        self.assertNotIn("ping request", rows[4])
 
     def test_nanos_and_missing_endpoints(self):
         result = inspect(header(nano=True, linktype=12345) +

@@ -14,14 +14,14 @@ static void row_summary(FILE *out, const Packet *packet)
         fputs("This packet is incomplete or could not be interpreted.", out);
     } else if (packet->fragmented) {
         fputs("This packet is one piece of a larger packet.", out);
-    } else if (packet->has_icmp &&
+    } else if (packet->has_icmp && packet->icmp_code == 0 &&
                ((packet->family == 4 && packet->icmp_type == 8) ||
                 (packet->family == 6 && packet->icmp_type == 128))) {
-        fputs("Ping request", out);
-    } else if (packet->has_icmp &&
+        fputs("The sender asked whether the other device can be reached (ping request).", out);
+    } else if (packet->has_icmp && packet->icmp_code == 0 &&
                ((packet->family == 4 && packet->icmp_type == 0) ||
                 (packet->family == 6 && packet->icmp_type == 129))) {
-        fputs("Ping reply", out);
+        fputs("The sender replied that it can be reached (ping reply).", out);
     } else if (packet->has_ports) {
         if (packet->ip_protocol == 6) {
             const char *action = "sent data on a";
