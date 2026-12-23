@@ -13,7 +13,7 @@ static void usage(FILE *out)
 {
     fputs("Usage: wiretap [--summary | --limit N] [--] <file.pcap>\n"
           "Usage: wiretap [--help | --version | --list-interfaces]\n"
-          "Usage: wiretap --pick-interface\n"
+          "Usage: wiretap --pick-interface | --interface <name|number> --authorized\n"
           "Usage: wiretap --view-recorded <file.pcap>\n"
           "Usage: wiretap --capture-summary <local-interface> --authorized\n", out);
 }
@@ -117,6 +117,14 @@ int main(int argc, char *argv[])
     bool limit_set = false;
     bool options = true;
 
+    if (argc >= 2 && strcmp(argv[1], "--interface") == 0) {
+        if (argc != 4 || argv[2][0] == '\0' || strcmp(argv[3], "--authorized") != 0) {
+            fputs("Wiretap: choose an interface and confirm authorization with --authorized.\n",
+                  stderr);
+            return 2;
+        }
+        return picker_live_selected(argv[2]);
+    }
     if (argc == 2 && strcmp(argv[1], "--pick-interface") == 0) {
         return picker_preview();
     }
