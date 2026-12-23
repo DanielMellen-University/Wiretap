@@ -1,0 +1,38 @@
+#include "live_rows.h"
+
+#include <string.h>
+
+#define CHECK(condition) do { if (!(condition)) { \
+    fprintf(stderr, "line %d: %s\n", __LINE__, #condition); return 1; \
+} } while (0)
+
+int main(void)
+{
+    Packet packet = {0};
+    Packet recalled;
+    LiveRow row;
+    uint8_t from[4] = {192, 0, 2, 1};
+    uint8_t to[4] = {198, 51, 100, 2};
+    uint8_t memory[512] = "fixture private payload";
+    packet.family = 4;
+    packet.ip_protocol = 6;
+    packet.has_ports = true;
+    packet.source_port = 12345;
+    packet.destination_port = 443;
+    packet.transport_name = "TCP";
+    packet.source_ip = from;
+    packet.destination_ip = to;
+    packet.application = memory;
+    packet.application_length = sizeof memory;
+    live_row_copy(&row, &packet, 26, 50, 60);
+    memset(from, 0, sizeof from);
+    memset(to, 0, sizeof to);
+    memset(memory, 0, sizeof memory);
+    recalled = live_row_packet(&row);
+    CHECK(row.time_ms == 26 && row.captured == 50 && row.original == 60);
+    CHECK(recalled.family == 4 && recalled.source_ip[0] == 192 && recalled.destination_ip[0] == 198);
+    CHECK(recalled.application == NULL && recalled.application_length == 0);
+    CHECK(recalled.source_port == 12345 && recalled.destination_port == 443);
+    CHECK(row.metadata.source_ip == NULL && row.metadata.destination_ip == NULL);
+    return 0;
+}

@@ -1,0 +1,63 @@
+#include "live_rows.h"
+
+#include <string.h>
+
+static const char *transport_label(const Packet *packet)
+{
+    if (packet->transport_name != NULL) {
+        switch (packet->ip_protocol) {
+        case 6: return "TCP";
+        case 17: return "UDP";
+        case 1: return "ICMP";
+        case 58: return "ICMPv6";
+        default: break;
+        }
+    }
+    return NULL;
+}
+
+void live_row_copy(LiveRow *row, const Packet *packet, uint64_t time_ms,
+                   uint32_t captured, uint32_t original)
+{
+    size_t width = packet->family == 4 ? 4u : packet->family == 6 ? 16u : 0u;
+    *row = (LiveRow){0};
+    if (width != 0 && packet->source_ip != NULL && packet->destination_ip != NULL) {
+        row->metadata.family = packet->family;
+        memcpy(row->source_ip, packet->source_ip, width);
+        memcpy(row->destination_ip, packet->destination_ip, width);
+    }
+    if (packet->source_mac != NULL && packet->destination_mac != NULL) {
+        row->mac_endpoints = true;
+        memcpy(row->source_mac, packet->source_mac, sizeof row->source_mac);
+        memcpy(row->destination_mac, packet->destination_mac, sizeof row->destination_mac);
+    }
+    row->metadata.note = packet->note == NULL ? NULL : "packet incomplete";
+    row->metadata.ip_protocol = packet->ip_protocol;
+    row->metadata.fragmented = packet->fragmented;
+    row->metadata.later_fragment = packet->later_fragment;
+    row->metadata.transport_name = transport_label(packet);
+    row->metadata.has_ports = packet->has_ports;
+    row->metadata.source_port = packet->source_port;
+    row->metadata.destination_port = packet->destination_port;
+    row->metadata.tcp_flags = packet->tcp_flags;
+    row->metadata.has_icmp = packet->has_icmp;
+    row->metadata.icmp_type = packet->icmp_type;
+    row->metadata.icmp_code = packet->icmp_code;
+    row->time_ms = time_ms;
+    row->captured = captured;
+    row->original = original;
+}
+
+Packet live_row_packet(const LiveRow *row)
+{
+    Packet packet = row->metadata;
+    if (packet.family != 0) {
+        packet.source_ip = row->source_ip;
+        packet.destination_ip = row->destination_ip;
+    }
+    if (row->mac_endpoints) {
+        packet.source_mac = row->source_mac;
+        packet.destination_mac = row->destination_mac;
+    }
+    return packet;
+}
