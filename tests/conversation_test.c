@@ -35,5 +35,27 @@ int main(void)
     CHECK(!conversation_equal(&request, &different));
     packet = packet_decode(frame, sizeof frame - 1, 228);
     CHECK(!conversation_key(&packet, &reply, &from_a));
+    frame[3] = 28;
+    frame[9] = 1;
+    frame[20] = 8;
+    frame[21] = 0;
+    frame[24] = 0x12;
+    frame[25] = 0x34;
+    packet = packet_decode(frame, 28, 228);
+    CHECK(conversation_key(&packet, &request, &from_a) && !from_a);
+    CHECK(request.echo_id == 0x1234);
+    frame[15] = 1;
+    frame[19] = 2;
+    frame[20] = 0;
+    packet = packet_decode(frame, 28, 228);
+    CHECK(conversation_key(&packet, &reply, &from_a) && from_a);
+    CHECK(conversation_equal(&request, &reply));
+    frame[25] = 0x35;
+    packet = packet_decode(frame, 28, 228);
+    CHECK(conversation_key(&packet, &different, &from_a));
+    CHECK(!conversation_equal(&request, &different));
+    frame[20] = 3;
+    packet = packet_decode(frame, 28, 228);
+    CHECK(!conversation_key(&packet, &different, &from_a));
     return 0;
 }
