@@ -105,20 +105,42 @@ static int run_live(Terminal *terminal, const InterfaceList *list, const Interfa
     return 0;
 }
 
-int picker_live_selected(const char *selector)
+static bool confirm_capture(Terminal *terminal, const InterfaceList *list,
+                            const Interface *selection)
+{
+    TerminalKey key;
+    if (!terminal_flush(terminal)) {
+        fputs("Wiretap: could not confirm a fresh keypress. No capture started.\n", stderr);
+        return false;
+    }
+    fputs("Selected ", stdout);
+    interface_print(stdout, selection, (size_t)(selection - list->entries) + 1);
+    puts(".\nOnly observe this local interface if you own it or have permission. "
+         "Packet addresses will be shown in this terminal, not saved.");
+    puts("Press Y to confirm permission and start, or Q to cancel.");
+    if (fflush(stdout) != 0) {
+        return false;
+    }
+    do {
+        key = terminal_poll(terminal, 100);
+    } while (key != KEY_YES && key != KEY_QUIT);
+    return key == KEY_YES;
+}
+
+int picker_live(const char *selector, bool authorized)
 {
     InterfaceList list = {0};
     Terminal terminal = {0};
-    const Interface *selection;
+    const Interface *selection = NULL;
     const char *error;
-    int status;
+    int status = 0;
     if (!terminal_start(&terminal)) {
         fputs("Wiretap: live packet rows require an interactive terminal; redirected capture is disabled.\n",
               stderr);
         return 2;
     }
     error = interfaces_read(&list);
-    if (error == NULL) {
+    if (error == NULL && selector != NULL) {
         error = interfaces_select(&list, selector, &selection);
     }
     if (error != NULL) {
@@ -126,7 +148,16 @@ int picker_live_selected(const char *selector)
         fprintf(stderr, "Wiretap: %s Use --list-interfaces to see available choices.\n", error);
         return 2;
     }
-    status = run_live(&terminal, &list, selection);
+    if (selector == NULL) {
+        selection = picker_choose(&terminal, &list);
+    }
+    if (selection != NULL) {
+        if (authorized || confirm_capture(&terminal, &list, selection)) {
+            status = run_live(&terminal, &list, selection);
+        } else {
+            puts("Cancelled. No capture started.");
+        }
+    }
     terminal_stop(&terminal);
     return status;
 }

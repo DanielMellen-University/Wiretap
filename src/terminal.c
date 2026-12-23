@@ -56,6 +56,7 @@ bool terminal_start(Terminal *terminal)
     mode = terminal->saved_mode;
     /* Handle Ctrl-C explicitly so normal cancellation restores the input mode. */
     mode.c_lflag &= (tcflag_t)~(ICANON | ECHO | ISIG);
+    mode.c_iflag &= (tcflag_t)~(IXON | IXOFF);
     mode.c_cc[VMIN] = 0;
     mode.c_cc[VTIME] = 0;
     if (tcsetattr(STDIN_FILENO, TCSAFLUSH, &mode) != 0) {
@@ -63,6 +64,12 @@ bool terminal_start(Terminal *terminal)
     }
     terminal->active = true;
     return true;
+}
+
+bool terminal_flush(Terminal *terminal)
+{
+    terminal->keys.escape = 0;
+    return tcflush(STDIN_FILENO, TCIFLUSH) == 0;
 }
 
 void terminal_stop(Terminal *terminal)
@@ -122,6 +129,12 @@ bool terminal_start(Terminal *terminal)
     terminal->saved_mode = (uint32_t)mode;
     terminal->active = true;
     return true;
+}
+
+bool terminal_flush(Terminal *terminal)
+{
+    terminal->keys.escape = 0;
+    return FlushConsoleInputBuffer(GetStdHandle(STD_INPUT_HANDLE)) != 0;
 }
 
 void terminal_stop(Terminal *terminal)

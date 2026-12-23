@@ -94,14 +94,20 @@ class CommandTests(unittest.TestCase):
         self.assertIn("interactive terminal", result.stderr)
         self.assertEqual(result.stdout, "")
 
-    def test_live_view_requires_both_consent_and_terminal(self):
-        result = run("--interface", "1")
-        self.assertEqual(result.returncode, 2)
-        self.assertIn("confirm authorization", result.stderr)
-        result = run("--interface", "1", "--authorized")
-        self.assertEqual(result.returncode, 2)
-        self.assertIn("redirected capture is disabled", result.stderr)
-        self.assertEqual(result.stdout, "")
+    def test_live_view_requires_a_terminal_with_or_without_consent_flag(self):
+        for args in (("--interface", "1"), ("--interface", "1", "--authorized")):
+            result = run(*args)
+            self.assertEqual(result.returncode, 2)
+            self.assertIn("redirected capture is disabled", result.stderr)
+            self.assertEqual(result.stdout, "")
+
+    def test_live_view_rejects_missing_selector_and_unrecognized_consent(self):
+        for args in (("--interface",), ("--interface", "1", "--yes"),
+                     ("--interface", "--authorized")):
+            result = run(*args)
+            self.assertEqual(result.returncode, 2)
+            self.assertIn("choose an interface name or number", result.stderr)
+            self.assertEqual(result.stdout, "")
 
     def test_missing_arguments(self):
         result = run()

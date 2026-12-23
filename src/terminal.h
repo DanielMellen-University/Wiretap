@@ -30,6 +30,7 @@ typedef struct {
 TerminalKey terminal_feed(TerminalKeys *keys, unsigned char byte);
 bool terminal_available(void);
 bool terminal_start(Terminal *terminal);
+bool terminal_flush(Terminal *terminal);
 void terminal_stop(Terminal *terminal);
 TerminalKey terminal_poll(Terminal *terminal, unsigned milliseconds);
 
