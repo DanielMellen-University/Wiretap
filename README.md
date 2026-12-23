@@ -1,6 +1,6 @@
 # Wiretap
 
-Wiretap is a small C tool for understanding packet captures without having to learn a full network analyzer. It starts with local, offline files.
+Wiretap is a small C tool for understanding packet captures without having to learn a full network analyzer. It can read saved files or show a short, explicitly authorized view of your own local traffic.
 
 ## Build
 
@@ -35,6 +35,27 @@ The preview shows up to 25 packet rows by default. Use `--limit 100` to show mor
 - **Memory and privacy:** packets above 16 MiB are rejected; one reusable packet buffer is used. Packet contents never leave your computer. A preview can show real network addresses, so share the summary or synthetic demo when appropriate.
 
 Configure with `-DBUILD_TESTING=OFF` to build just the app without Python.
+
+## Pick an interface and watch local packets
+
+Run `./build/wiretap` in a Linux terminal (`.\build\Release\wiretap.exe` in a Windows terminal). A network interface is the connection your computer uses, such as Wi-Fi, Ethernet, or Loopback (this computer talking to itself).
+
+1. Use Up/Down to pick a row and Enter to select it. This does not start capture.
+2. Press Y only if you own the local interface or have permission to observe it. Q cancels.
+3. Each new row shows elapsed time, sender, receiver, protocol, original packet length, and a short header summary. Space pauses the visible view; Space again resumes. Packets during a pause are skipped, not queued for display. Q or Ctrl+C stops.
+
+Use `wiretap --list-interfaces` for a numbered text list or `wiretap --interface 2` to jump to the consent prompt for row 2. Exact interface labels also work when unique; use numbers if a name matches multiple entries. `--interface 2 --authorized` explicitly confirms permission when launching in a terminal. `--pick-interface` is a preview-only picker that never captures.
+
+Live rows are allowed only in an interactive terminal, never with redirected input or output. They show addresses and other header metadata, not application payloads. Wiretap does not save or send live rows; your terminal scrollback can still contain what you saw. Sessions stop after three seconds or 128 reads. Linux uses one selected interface; Windows uses one local IPv4 address, so adapters without a usable IPv4 address are not selectable.
+
+If capture is denied and you are authorized, use `sudo ./build/wiretap` on Linux, or open **Windows Terminal → Run as administrator** and run `.\build\Release\wiretap.exe` from the repo folder. Wiretap never elevates itself.
+
+No permission or no compatible interface? Use the same packet columns on a file without touching a live interface:
+
+~~~sh
+python3 examples/make_demo.py demo.pcap
+./build/wiretap --view-recorded demo.pcap
+~~~
 
 ## Short local diagnostic
 
