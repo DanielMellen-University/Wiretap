@@ -11,12 +11,26 @@ static void check(int condition)
     }
 }
 
+static const char fixture[] = "wiretap-pcap-writer-test.pcap";
+
+static FILE *open_fixture(void)
+{
+    FILE *file = fopen(fixture, "w+bx");
+    check(file != NULL);
+    return file;
+}
+
+static void close_fixture(FILE *file)
+{
+    check(fclose(file) == 0);
+    check(remove(fixture) == 0);
+}
+
 static void expect_header(bool nanos, uint32_t snaplen, uint32_t linktype, const uint8_t expected[24])
 {
     uint8_t actual[24];
     Capture source = {0};
-    FILE *file = tmpfile();
-    check(file != NULL);
+    FILE *file = open_fixture();
     source.nanoseconds = nanos;
     source.snaplen = snaplen;
     source.linktype = linktype;
@@ -25,7 +39,25 @@ static void expect_header(bool nanos, uint32_t snaplen, uint32_t linktype, const
     check(fread(actual, 1, sizeof actual, file) == sizeof actual);
     check(memcmp(actual, expected, sizeof actual) == 0);
     check(fgetc(file) == EOF && !ferror(file));
-    check(fclose(file) == 0);
+    close_fixture(file);
+}
+
+static void expect_record(void)
+{
+    const uint8_t body[] = {0x5a, 0x00, 0xff};
+    static const uint8_t expected[] = {
+        0x34, 0x12, 0, 0, 0x42, 0x1f, 0, 0, 3, 0, 0, 0, 0xff, 0, 0, 0,
+        0x5a, 0x00, 0xff,
+    };
+    uint8_t actual[sizeof expected];
+    Record record = {0x1234u, 0x1f42u, (uint32_t)sizeof body, 255u, body};
+    FILE *file = open_fixture();
+    check(pcap_write_record(file, &record));
+    check(fseek(file, 0L, SEEK_SET) == 0);
+    check(fread(actual, 1, sizeof actual, file) == sizeof actual);
+    check(memcmp(actual, expected, sizeof actual) == 0);
+    check(fgetc(file) == EOF && !ferror(file));
+    close_fixture(file);
 }
 
 int main(void)
@@ -40,5 +72,6 @@ int main(void)
     };
     expect_header(false, 65535u, UINT32_C(0x24000001), ethernet);
     expect_header(true, UINT32_C(0x20100), 101u, raw);
+    expect_record();
     return 0;
 }

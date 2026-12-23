@@ -18,3 +18,14 @@ bool pcap_write_header(FILE *file, const Capture *source)
     little32(bytes + 20, source->linktype);
     return fwrite(bytes, 1, sizeof bytes, file) == sizeof bytes;
 }
+
+bool pcap_write_record(FILE *file, const Record *record)
+{
+    uint8_t bytes[16];
+    little32(bytes, record->seconds);
+    little32(bytes + 4, record->fraction);
+    little32(bytes + 8, record->captured);
+    little32(bytes + 12, record->original);
+    return fwrite(bytes, 1, sizeof bytes, file) == sizeof bytes &&
+        (record->captured == 0 || fwrite(record->data, 1, record->captured, file) == record->captured);
+}
