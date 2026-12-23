@@ -8,7 +8,7 @@ endif()
 
 set(wiretap_ui_sources src/main.c src/capture.c src/packet.c src/summary.c src/frame_list.c
     src/live.c src/interfaces.c ${wiretap_linux_framing} src/view.c src/app_summary.c src/app_tls.c src/terminal.c src/picker.c
-    src/filter.c src/filter_edit.c src/live_rows.c src/conversation.c src/conversation_file.c src/conversation_render.c src/conversation_view.c)
+    src/filter.c src/filter_edit.c src/live_rows.c src/conversation.c src/conversation_file.c src/conversation_render.c src/conversation_view.c src/conversation_text.c)
 add_executable(wiretap ${wiretap_ui_sources} src/live_linux.c src/live_windows.c)
 function(wiretap_strict target)
     set_target_properties(${target} PROPERTIES C_STANDARD 11 C_STANDARD_REQUIRED YES C_EXTENSIONS NO)
@@ -27,7 +27,7 @@ endif()
 include(CTest)
 if(BUILD_TESTING)
     find_package(Python3 REQUIRED COMPONENTS Interpreter)
-    add_executable(wiretap-conversation-test tests/conversation_test.c src/conversation.c src/conversation_file.c src/packet.c src/capture.c)
+    add_executable(wiretap-conversation-test tests/conversation_test.c src/conversation.c src/conversation_file.c src/conversation_text.c src/packet.c src/capture.c)
     target_include_directories(wiretap-conversation-test PRIVATE src)
     wiretap_strict(wiretap-conversation-test)
     add_test(NAME wiretap-conversation COMMAND wiretap-conversation-test)

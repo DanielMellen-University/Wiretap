@@ -1,5 +1,7 @@
 #include "conversation.h"
 #include "conversation_file.h"
+#include "conversation_text.h"
+#include <string.h>
 
 #define CHECK(condition) do { if (!(condition)) { \
     fprintf(stderr, "line %d: %s\n", __LINE__, #condition); return 1; \
@@ -121,6 +123,28 @@ int main(void)
         CHECK(conversation_record(&index, 8) == NULL);
         index.count = 0;
         CHECK(conversation_record(&index, 4) == NULL);
+    }
+    {
+        static const uint8_t request_data[] =
+            "GET /private-sentinel HTTP/1.1\r\nAuthorization: omitted\r\n";
+        static const uint8_t response_data[] =
+            "HTTP/1.0 200 private reason\r\n\r\nprivate body";
+        static const uint8_t control_data[] = "GET /\x1b[2J HTTP/1.1\r\n";
+        Packet text_packet = {0};
+        ConversationText text;
+        text_packet.ip_protocol = 6;
+        text_packet.application = request_data;
+        text_packet.application_length = sizeof request_data - 1u;
+        conversation_text(&text_packet, &text);
+        CHECK(strcmp(text.line, "GET [target hidden] HTTP/1.1") == 0);
+        text_packet.application = response_data;
+        text_packet.application_length = sizeof response_data - 1u;
+        conversation_text(&text_packet, &text);
+        CHECK(strcmp(text.line, "HTTP/1.0 200 [reason hidden]") == 0);
+        text_packet.application = control_data;
+        text_packet.application_length = sizeof control_data - 1u;
+        conversation_text(&text_packet, &text);
+        CHECK(strcmp(text.line, "[Non-text or unrecognized payload hidden]") == 0);
     }
     return 0;
 }
