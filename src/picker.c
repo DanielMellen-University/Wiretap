@@ -77,6 +77,7 @@ typedef struct {
     bool paused;
     bool stopped;
     bool dirty;
+    bool reviewing;
 } ActiveView;
 
 static bool live_draw(ActiveView *active)
@@ -93,7 +94,11 @@ static bool live_draw(ActiveView *active)
     interface_print(stdout, active->selection,
                     (size_t)(active->selection - active->interfaces->entries) + 1);
     puts("\n/ Filter   Esc Clear   Space Pause   Q Quit");
-    puts(active->paused ? "Paused: new packets are not kept." : "Live: up to 3 seconds or 128 reads, headers only.");
+    if (active->reviewing) {
+        puts("Capture stopped. Review recent headers for up to 15 seconds.");
+    } else {
+        puts(active->paused ? "Paused: new packets are not kept." : "Live: up to 3 seconds or 128 reads, headers only.");
+    }
     filter_edit_print(stdout, &active->editor);
     view_heading(stdout);
     matched = live_rows_render(stdout, &active->rows, &active->editor.active,
@@ -117,7 +122,7 @@ static bool live_input(ActiveView *active, unsigned timeout)
     }
     changed = filter_edit_key(&active->editor, key, active->terminal->keys.character);
     active->terminal->keys.editing = active->editor.open;
-    if (key == KEY_SPACE) {
+    if (key == KEY_SPACE && !active->reviewing) {
         active->paused = !active->paused;
         changed = true;
     }
@@ -169,6 +174,19 @@ static int run_live(Terminal *terminal, const InterfaceList *list, const Interfa
         return 1;
     }
     error = live_platform_capture_to(selection->selector, NULL, &hooks);
+    if (error == NULL && !active.stopped && active.rows.count != 0) {
+        uint64_t started = terminal_now_ms();
+        active.reviewing = true;
+        if (live_draw(&active)) {
+            /* The socket is closed. This only polls keyboard and renders the
+             * existing bounded header history, then discards it on exit. */
+            for (unsigned i = 0; i < 150u && terminal_now_ms() - started < 15000u; ++i) {
+                if (!live_input(&active, 100)) {
+                    break;
+                }
+            }
+        }
+    }
     terminal_screen_stop(terminal);
     if (error != NULL) {
         fprintf(stderr, "Wiretap: %s\n", error);
