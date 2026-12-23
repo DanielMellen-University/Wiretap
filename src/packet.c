@@ -290,6 +290,19 @@ static void print_ipv6(FILE *out, const uint8_t *ip)
     }
 }
 
+void packet_print_endpoint(FILE *out, const Packet *packet, bool source)
+{
+    if (packet->family == 4) {
+        print_ipv4(out, source ? packet->source_ip : packet->destination_ip);
+    } else if (packet->family == 6) {
+        print_ipv6(out, source ? packet->source_ip : packet->destination_ip);
+    } else if (packet->source_mac != NULL) {
+        print_mac(out, source ? packet->source_mac : packet->destination_mac);
+    } else {
+        fputs("-", out);
+    }
+}
+
 static void print_tcp_flags(FILE *out, uint8_t flags)
 {
     static const char *const names[] = {"FIN", "SYN", "RST", "PSH", "ACK", "URG", "ECE", "CWR"};

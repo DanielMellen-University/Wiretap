@@ -5,7 +5,7 @@ Keep each PR focused, reviewable and covered by tests. Use synthetic capture fix
 | Ticket | Goal |
 | --- | --- |
 | WT-001 | Repo scaffold, BACKLOG.md, Linux + Windows CI, and raw socket capture loop (done, #1) |
-| WT-002 | Interface picker and live packet view |
+| WT-002 | Interface picker and bounded live packet view (done, #3) |
 | WT-003 | Plain-English packet summaries: DNS, HTTP, TCP, UDP, ICMP/ping and TLS SNI |
 | WT-004 | Live filter by protocol, IP, or port |
 | WT-005 | Follow a conversation |

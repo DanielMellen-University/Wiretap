@@ -30,6 +30,7 @@ typedef struct {
 } Packet;
 
 Packet packet_decode(const uint8_t *data, size_t length, uint32_t linktype);
+void packet_print_endpoint(FILE *out, const Packet *packet, bool source);
 void packet_print(FILE *out, const Packet *packet);
 
 #endif

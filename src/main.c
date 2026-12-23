@@ -1,7 +1,10 @@
 #include "capture.h"
 #include "packet.h"
 #include "live.h"
+#include "interfaces.h"
+#include "picker.h"
 #include "summary.h"
+#include "view.h"
 #include <inttypes.h>
 #include <stdio.h>
 #include <string.h>
@@ -9,7 +12,10 @@
 static void usage(FILE *out)
 {
     fputs("Usage: wiretap [--summary | --limit N] [--] <file.pcap>\n"
-          "Usage: wiretap [--help | --version]\n"
+          "Usage: wiretap [--help | --version | --list-interfaces]\n"
+          "Usage: wiretap [--interface <name|number> [--authorized]]\n"
+          "Usage: wiretap --pick-interface\n"
+          "Usage: wiretap --view-recorded <file.pcap>\n"
           "Usage: wiretap --capture-summary <local-interface> --authorized\n", out);
 }
 
@@ -112,6 +118,34 @@ int main(int argc, char *argv[])
     bool limit_set = false;
     bool options = true;
 
+    if (argc == 1 && terminal_available()) {
+        return picker_live(NULL, false);
+    }
+    if (argc >= 2 && strcmp(argv[1], "--interface") == 0) {
+        bool authorized = argc == 4 && strcmp(argv[3], "--authorized") == 0;
+        if ((argc != 3 && !authorized) || argv[2][0] == '\0' || argv[2][0] == '-') {
+            fputs("Wiretap: choose an interface name or number. Use --authorized only if you have permission.\n",
+                  stderr);
+            return 2;
+        }
+        return picker_live(argv[2], authorized);
+    }
+    if (argc == 2 && strcmp(argv[1], "--pick-interface") == 0) {
+        return picker_preview();
+    }
+    if (argc == 3 && strcmp(argv[1], "--view-recorded") == 0) {
+        return view_recorded(argv[2]);
+    }
+    if (argc == 2 && strcmp(argv[1], "--list-interfaces") == 0) {
+        InterfaceList list = {0};
+        const char *error = interfaces_read(&list);
+        if (error != NULL) {
+            fprintf(stderr, "Wiretap: %s\n", error);
+            return 1;
+        }
+        interfaces_print(stdout, &list);
+        return 0;
+    }
     if (argc == 2 && strcmp(argv[1], "--version") == 0) {
         puts("Wiretap 0.1.0");
         return 0;

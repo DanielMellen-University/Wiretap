@@ -88,10 +88,64 @@ class CommandTests(unittest.TestCase):
             self.assertEqual(result.returncode, 2)
             self.assertIn("select one local interface and confirm authorization", result.stderr)
 
+    def test_picker_refuses_redirected_input(self):
+        result = run("--pick-interface")
+        self.assertEqual(result.returncode, 2)
+        self.assertIn("interactive terminal", result.stderr)
+        self.assertEqual(result.stdout, "")
+
+    def test_live_view_requires_a_terminal_with_or_without_consent_flag(self):
+        for args in (("--interface", "1"), ("--interface", "1", "--authorized")):
+            result = run(*args)
+            self.assertEqual(result.returncode, 2)
+            self.assertIn("redirected capture is disabled", result.stderr)
+            self.assertEqual(result.stdout, "")
+
+    def test_live_view_rejects_missing_selector_and_unrecognized_consent(self):
+        for args in (("--interface",), ("--interface", "1", "--yes"),
+                     ("--interface", "--authorized")):
+            result = run(*args)
+            self.assertEqual(result.returncode, 2)
+            self.assertIn("choose an interface name or number", result.stderr)
+            self.assertEqual(result.stdout, "")
+
     def test_missing_arguments(self):
         result = run()
         self.assertEqual(result.returncode, 2)
         self.assertIn("Usage: wiretap", result.stderr)
+
+
+class RecordedViewTests(unittest.TestCase):
+    def test_columns_use_header_metadata_without_payload(self):
+        secret = b"fixture-payload-must-not-print"
+        packet = ethernet(ipv4(udp(secret)))
+        result = inspect(header() + record(packet, seconds=8, fraction=123456),
+                         "--view-recorded")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("Time (s) | From | To | Protocol | Length | Summary", result.stdout)
+        self.assertIn(f"8.123 | 192.0.2.1 | 198.51.100.2 | UDP | {len(packet)} B",
+                      result.stdout)
+        self.assertNotIn(secret.decode(), result.stdout)
+
+    def test_short_summaries_describe_only_observed_header_fields(self):
+        packets = [ethernet(ipv4(tcp(flags=0x02), protocol=6)),
+                   ethernet(ipv4(tcp(flags=0x12), protocol=6)),
+                   ethernet(ipv4(udp())), ethernet(ipv4(bytes([8, 0, 0, 0]), protocol=1))]
+        result = inspect(header() + b"".join(record(packet) for packet in packets),
+                         "--view-recorded")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("Connection start, port 41000 to 443", result.stdout)
+        self.assertIn("Connection start reply, port 41000 to 443", result.stdout)
+        self.assertIn("Datagram, port 41000 to 4321", result.stdout)
+        self.assertIn("Ping request", result.stdout)
+
+    def test_nanos_and_missing_endpoints(self):
+        result = inspect(header(nano=True, linktype=12345) +
+                         record(b"synthetic", seconds=5, fraction=456789123, original=11),
+                         "--view-recorded")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("5.456 | - | - | Unknown | 11 B", result.stdout)
+        self.assertIn("9 B captured", result.stdout)
 
 
 class CaptureTests(unittest.TestCase):
