@@ -25,6 +25,8 @@ const char *interfaces_read(InterfaceList *list);
 const char *interfaces_select(const InterfaceList *list, const char *input,
                               const Interface **selected);
 bool interfaces_parse_linux(InterfaceList *list, FILE *input);
+size_t interfaces_next(const InterfaceList *list, size_t current, bool backward);
+void interface_print(FILE *out, const Interface *row, size_t number);
 void interfaces_sort(InterfaceList *list);
 void interfaces_print(FILE *out, const InterfaceList *list);
 

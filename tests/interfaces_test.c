@@ -53,5 +53,14 @@ int main(void)
     CHECK(interfaces_select(&list, "1", &selected) != NULL && selected == NULL);
     list.entries[0] = list.entries[1];
     CHECK(interfaces_select(&list, "1", &selected) != NULL && selected == NULL);
+    CHECK(interfaces_next(&list, list.count, false) == 2);
+    CHECK(interfaces_next(&list, list.count, true) == 3);
+    CHECK(interfaces_next(&list, 2, true) == 3);
+    CHECK(interfaces_next(&list, 3, false) == 2);
+    list.entries[2].capturable = false;
+    list.entries[3].capturable = false;
+    CHECK(interfaces_next(&list, 0, false) == list.count);
+    InterfaceList empty = {0};
+    CHECK(interfaces_next(&empty, 0, false) == 0);
     return 0;
 }

@@ -337,6 +337,26 @@ const char *interfaces_select(const InterfaceList *list, const char *input,
     return match == NULL ? "Interface name is not on the list." : safe_selection(list, match, selected);
 }
 
+size_t interfaces_next(const InterfaceList *list, size_t current, bool backward)
+{
+    if (list->count == 0) {
+        return 0;
+    }
+    size_t index = current < list->count ? current : backward ? 0 : list->count - 1;
+    for (size_t tried = 0; tried < list->count; ++tried) {
+        const Interface *selected = NULL;
+        if (backward) {
+            index = index == 0 ? list->count - 1 : index - 1;
+        } else {
+            index = index + 1 == list->count ? 0 : index + 1;
+        }
+        if (safe_selection(list, &list->entries[index], &selected) == NULL) {
+            return index;
+        }
+    }
+    return list->count;
+}
+
 /* Device labels are system input: don't allow them to send terminal controls. */
 static void label_print(FILE *out, const char *label)
 {
@@ -346,6 +366,17 @@ static void label_print(FILE *out, const char *label)
     }
 }
 
+void interface_print(FILE *out, const Interface *row, size_t number)
+{
+    fprintf(out, "%zu. %s (", number, row->kind);
+    label_print(out, row->name);
+    if (strcmp(row->selector, row->name) != 0 && row->selector[0] != '\0') {
+        fputs("; ", out);
+        label_print(out, row->selector);
+    }
+    fputs(row->capturable ? ")" : ") [not available for capture]", out);
+}
+
 void interfaces_print(FILE *out, const InterfaceList *list)
 {
     fputs("A network interface is how this computer sends or receives network traffic.\n", out);
@@ -353,14 +384,8 @@ void interfaces_print(FILE *out, const InterfaceList *list)
         fputs("No network interfaces found. Try an offline capture file instead.\n", out);
     }
     for (size_t index = 0; index < list->count; ++index) {
-        const Interface *row = &list->entries[index];
-        fprintf(out, "%zu. %s (", index + 1, row->kind);
-        label_print(out, row->name);
-        if (strcmp(row->selector, row->name) != 0 && row->selector[0] != '\0') {
-            fputs("; ", out);
-            label_print(out, row->selector);
-        }
-        fputs(row->capturable ? ")\n" : ") [not available for capture]\n", out);
+        interface_print(out, &list->entries[index], index + 1);
+        fputc('\n', out);
     }
     if (list->truncated) {
         fputs("Additional interfaces are not shown.\n", out);
