@@ -1,5 +1,6 @@
 #include "capture.h"
 #include "pcap_save.h"
+#include "pcap_open.h"
 #include "packet.h"
 #include "live.h"
 #include "interfaces.h"
@@ -8,7 +9,6 @@
 #include "view.h"
 #include "conversation_view.h"
 #include "bandwidth_file.h"
-#include <inttypes.h>
 #include <stdio.h>
 #include <string.h>
 
@@ -24,51 +24,6 @@ static void usage(FILE *out)
           "Usage: wiretap --follow <file.pcap>\n"
           "Usage: wiretap --follow-record <packet-number> <file.pcap>\n"
           "Usage: wiretap --capture-summary <local-interface> --authorized\n", out);
-}
-
-static int preview(const char *path, uint64_t limit, bool summary_only)
-{
-    Capture capture;
-    Record record;
-    Summary summary = {0};
-    CaptureNext next;
-    uint64_t count = 0;
-    const char *error = capture_open(&capture, path);
-
-    if (error != NULL) {
-        fprintf(stderr, "Wiretap: %s\n", error);
-        return 1;
-    }
-    printf("Classic PCAP 2.4 | %s-endian | %s timestamps | snapshot %" PRIu32
-        " bytes | link type %" PRIu32 "\n",
-        capture.little_endian ? "little" : "big",
-        capture.nanoseconds ? "nanosecond" : "microsecond",
-        capture.snaplen, capture.linktype);
-    while ((next = capture_next(&capture, &record, &error)) == CAPTURE_NEXT_OK) {
-        Packet packet = packet_decode(record.data, record.captured, capture.linktype);
-        ++count;
-        summary_add(&summary, &packet, record.captured, record.original);
-        if (summary_only || count > limit) {
-            continue;
-        }
-        printf("%" PRIu64 " | %" PRIu32 ".%0*" PRIu32 " s | captured %" PRIu32
-            " / original %" PRIu32 " bytes", count, record.seconds,
-            capture.nanoseconds ? 9 : 6, record.fraction, record.captured, record.original);
-        packet_print(stdout, &packet);
-        putchar('\n');
-    }
-    capture_close(&capture);
-    if (next == CAPTURE_NEXT_ERROR) {
-        fprintf(stderr, "Wiretap: Packet %" PRIu64 ": %s\n", count + 1, error);
-        return 1;
-    }
-    printf("Packets read: %" PRIu64 "\n", count);
-    summary_print(stdout, &summary);
-    if (!summary_only && count > limit) {
-        printf("Showing first %" PRIu64 " of %" PRIu64
-            " packets. Use --limit to show more.\n", limit, count);
-    }
-    return 0;
 }
 
 static int local_summary(const char *selector)
@@ -93,28 +48,6 @@ static int local_summary(const char *selector)
     }
     summary_print(stdout, &summary);
     return 0;
-}
-
-static bool parse_limit(const char *arg, uint64_t *limit)
-{
-    uint64_t value = 0;
-
-    if (*arg == '\0') {
-        return false;
-    }
-    for (; *arg != '\0'; ++arg) {
-        uint64_t digit;
-        if (*arg < '0' || *arg > '9') {
-            return false;
-        }
-        digit = (uint64_t)(*arg - '0');
-        if (value > (UINT64_MAX - digit) / 10u) {
-            return false;
-        }
-        value = value * 10u + digit;
-    }
-    *limit = value;
-    return value > 0;
 }
 
 int main(int argc, char *argv[])
@@ -158,7 +91,7 @@ int main(int argc, char *argv[])
     }
     if (argc >= 2 && strcmp(argv[1], "--follow-record") == 0) {
         uint64_t selected;
-        if (argc != 4 || !parse_limit(argv[2], &selected) || selected > UINT32_MAX) {
+        if (argc != 4 || !pcap_parse_limit(argv[2], &selected) || selected > UINT32_MAX) {
             fputs("Wiretap: --follow-record needs a positive packet number and a saved PCAP file.\n", stderr);
             return 2;
         }
@@ -198,7 +131,7 @@ int main(int argc, char *argv[])
         } else if (options && strcmp(arg, "--summary") == 0 && !summary_only) {
             summary_only = true;
         } else if (options && strcmp(arg, "--limit") == 0 && !limit_set) {
-            if (++index == argc || !parse_limit(argv[index], &limit)) {
+            if (++index == argc || !pcap_parse_limit(argv[index], &limit)) {
                 fputs("Wiretap: --limit must be a positive whole number.\n", stderr);
                 return 2;
             }
@@ -214,5 +147,5 @@ int main(int argc, char *argv[])
         usage(stderr);
         return 2;
     }
-    return preview(path, limit, summary_only);
+    return pcap_preview(path, limit, summary_only);
 }
