@@ -94,6 +94,27 @@ class CommandTests(unittest.TestCase):
         self.assertIn("Usage: wiretap", result.stderr)
 
 
+class RecordedViewTests(unittest.TestCase):
+    def test_columns_use_header_metadata_without_payload(self):
+        secret = b"fixture-payload-must-not-print"
+        packet = ethernet(ipv4(udp(secret)))
+        result = inspect(header() + record(packet, seconds=8, fraction=123456),
+                         "--view-recorded")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("Time (s) | From | To | Protocol | Length | Summary", result.stdout)
+        self.assertIn(f"8.123 | 192.0.2.1 | 198.51.100.2 | UDP | {len(packet)} B",
+                      result.stdout)
+        self.assertNotIn(secret.decode(), result.stdout)
+
+    def test_nanos_and_missing_endpoints(self):
+        result = inspect(header(nano=True, linktype=12345) +
+                         record(b"synthetic", seconds=5, fraction=456789123, original=11),
+                         "--view-recorded")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("5.456 | - | - | Unknown | 11 B", result.stdout)
+        self.assertIn("9 B captured", result.stdout)
+
+
 class CaptureTests(unittest.TestCase):
     def test_classic_header_encodings(self):
         for order, endian in (("<", "little"), (">", "big")):

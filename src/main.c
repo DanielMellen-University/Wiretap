@@ -3,6 +3,7 @@
 #include "live.h"
 #include "interfaces.h"
 #include "summary.h"
+#include "view.h"
 #include <inttypes.h>
 #include <stdio.h>
 #include <string.h>
@@ -11,6 +12,7 @@ static void usage(FILE *out)
 {
     fputs("Usage: wiretap [--summary | --limit N] [--] <file.pcap>\n"
           "Usage: wiretap [--help | --version | --list-interfaces]\n"
+          "Usage: wiretap --view-recorded <file.pcap>\n"
           "Usage: wiretap --capture-summary <local-interface> --authorized\n", out);
 }
 
@@ -113,6 +115,9 @@ int main(int argc, char *argv[])
     bool limit_set = false;
     bool options = true;
 
+    if (argc == 3 && strcmp(argv[1], "--view-recorded") == 0) {
+        return view_recorded(argv[2]);
+    }
     if (argc == 2 && strcmp(argv[1], "--list-interfaces") == 0) {
         InterfaceList list = {0};
         const char *error = interfaces_read(&list);

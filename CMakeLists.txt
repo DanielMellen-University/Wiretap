@@ -1,7 +1,7 @@
 cmake_minimum_required(VERSION 3.20)
 project(Wiretap VERSION 0.1.0 LANGUAGES C)
 
-add_executable(wiretap src/main.c src/capture.c src/packet.c src/summary.c src/frame_list.c src/live.c src/live_linux.c src/live_windows.c src/interfaces.c)
+add_executable(wiretap src/main.c src/capture.c src/packet.c src/summary.c src/frame_list.c src/live.c src/live_linux.c src/live_windows.c src/interfaces.c src/view.c)
 function(wiretap_strict target)
     set_target_properties(${target} PROPERTIES C_STANDARD 11 C_STANDARD_REQUIRED YES C_EXTENSIONS NO)
     if(MSVC)
