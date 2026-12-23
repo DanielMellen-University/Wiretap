@@ -25,5 +25,24 @@ int main(void)
     CHECK(filter_matches(&filter, &packet));
     CHECK(filter_parse(&filter, "") == NULL && filter.count == 0);
     CHECK(filter_parse(&filter, "tcp tcp tcp tcp tcp tcp tcp tcp tcp") != NULL);
+    {
+        const uint8_t v4[4] = {192, 168, 1, 5};
+        const uint8_t v6[16] = {0x20, 0x01, 0x0d, 0xb8,
+                               0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1};
+        packet.destination_ip = v4;
+        CHECK(filter_parse(&filter, "udp 192.168.1.5") == NULL);
+        CHECK(filter_matches(&filter, &packet));
+        CHECK(filter_parse(&filter, "192.168.1.256") != NULL);
+        CHECK(filter_matches(&filter, &packet));
+        CHECK(filter_parse(&filter, "2001:db8::1") == NULL);
+        CHECK(!filter_matches(&filter, &packet));
+        packet.family = 6;
+        packet.destination_ip = NULL;
+        packet.source_ip = v6;
+        CHECK(filter_matches(&filter, &packet));
+        CHECK(filter_parse(&filter, "2001:0db8:0:0:0:0:0:1") == NULL);
+        CHECK(filter_matches(&filter, &packet));
+        CHECK(filter_parse(&filter, "::1::2") != NULL);
+    }
     return 0;
 }
