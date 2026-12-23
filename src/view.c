@@ -39,7 +39,7 @@ static void row_summary(FILE *out, const Packet *packet)
             fprintf(out, "The sender %s TCP connection from port %u to port %u.", action,
                     (unsigned)packet->source_port, (unsigned)packet->destination_port);
         } else {
-            fprintf(out, "Datagram, port %u to %u",
+            fprintf(out, "The sender sent a UDP message from port %u to port %u.",
                     (unsigned)packet->source_port, (unsigned)packet->destination_port);
         }
     } else {

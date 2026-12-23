@@ -142,7 +142,7 @@ class RecordedViewTests(unittest.TestCase):
         self.assertIn("asked to close a TCP connection from port 41000 to port 443.", result.stdout)
         self.assertIn("reset a TCP connection from port 41000 to port 443.", result.stdout)
         self.assertIn("sent an update on a TCP connection from port 41000 to port 443.", result.stdout)
-        self.assertIn("Datagram, port 41000 to 4321", result.stdout)
+        self.assertIn("The sender sent a UDP message from port 41000 to port 4321.", result.stdout)
         self.assertIn("can be reached (ping request).", result.stdout)
 
     def test_generic_explanations_for_short_unknown_and_fragmented_packets(self):
@@ -157,6 +157,15 @@ class RecordedViewTests(unittest.TestCase):
         self.assertIn("This packet is incomplete or could not be interpreted.", rows[0])
         self.assertIn("No further details were identified for this packet.", rows[1])
         self.assertIn("This packet is one piece of a larger packet.", rows[2])
+
+    def test_udp_sentence_in_ipv6_and_safe_fallback_for_short_datagram(self):
+        valid = ethernet(ipv6(udp(b"opaque")), 0x86DD)
+        short = ethernet(ipv6(udp(b"x", length=24)), 0x86DD)
+        result = inspect(header() + record(valid) + record(short), "--view-recorded")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        rows = result.stdout.splitlines()[1:]
+        self.assertIn("The sender sent a UDP message from port 41000 to port 4321.", rows[0])
+        self.assertIn("This packet is incomplete or could not be interpreted.", rows[1])
 
     def test_ipv4_and_ipv6_ping_requests_and_replies(self):
         packets = [
