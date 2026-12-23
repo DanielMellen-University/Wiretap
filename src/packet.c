@@ -31,6 +31,10 @@ static void decode_tcp(Packet *packet, const uint8_t *data,
     packet->source_port = big16(data);
     packet->destination_port = big16(data + 2);
     packet->tcp_flags = data[13];
+    if (!packet->fragmented && available == declared && available > header_bytes) {
+        packet->application = data + header_bytes;
+        packet->application_length = available - header_bytes;
+    }
 }
 
 static void decode_icmp(Packet *packet, const uint8_t *data, size_t available, bool v6)

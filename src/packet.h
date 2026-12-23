@@ -24,6 +24,9 @@ typedef struct {
     uint16_t source_port;
     uint16_t destination_port;
     uint8_t tcp_flags;
+    /* Borrowed within the input frame; nonzero only for complete transport data. */
+    const uint8_t *application;
+    size_t application_length;
     bool has_icmp;
     uint8_t icmp_type;
     uint8_t icmp_code;
