@@ -49,7 +49,7 @@ int conversation_view_record(const char *path, uint32_t ordinal)
 static size_t visible_rows(unsigned rows)
 {
     unsigned available = rows > 7u ? rows - 7u : 1u;
-    return available > 14u ? 14u : (size_t)available;
+    return available > CONVERSATION_DISPLAY_ROWS ? CONVERSATION_DISPLAY_ROWS : (size_t)available;
 }
 
 static size_t page_start(size_t cursor, size_t rows)
@@ -91,24 +91,44 @@ static bool draw_records(const Terminal *terminal, const ConversationFile *index
 }
 
 static bool draw_group(const Terminal *terminal, const ConversationFile *index,
-                       const ConversationEvent **matches, size_t count, size_t cursor)
+                       const ConversationEvent **matches, size_t count, size_t cursor,
+                       const char *path, bool show_text)
 {
     unsigned rows, columns;
-    size_t width, first;
+    size_t width, first, page_count;
+    ConversationText previews[CONVERSATION_DISPLAY_ROWS];
+    bool have_previews = false;
     terminal_screen_size(&rows, &columns);
-    (void)columns;
     width = visible_rows(rows);
+    if (show_text && width > 1) {
+        width /= 2u;
+    }
     first = page_start(cursor, width);
+    page_count = count - first < width ? count - first : width;
+    if (show_text) {
+        have_previews = conversation_read_previews(path, index, matches + first, page_count, previews);
+    }
     if (!terminal_screen_clear(terminal)) {
         return false;
     }
     printf("Following conversation | %zu packets%s\n",
            count, index->limited ? " (scan limit)" : "");
-    puts("Up/Down scrolls. Esc returns to the packet list. Q quits.");
+    puts("Up/Down scrolls. Space toggles limited saved text. Esc returns. Q quits.");
+    if (show_text && !have_previews) {
+        puts("Saved text unavailable: the file could not be reread or its records changed.");
+    }
     conversation_endpoints(stdout, &matches[0]->key);
-    for (size_t i = first; i < count && i - first < width; ++i) {
+    for (size_t offset = 0; offset < page_count; ++offset) {
+        size_t i = first + offset;
         fputs(i == cursor ? "> " : "  ", stdout);
         conversation_row(stdout, matches[i], index->nanoseconds);
+        if (have_previews && previews[offset].line[0] != '\0' && columns > 5u) {
+            unsigned available = columns - 4u;
+            if (available > CONVERSATION_PREVIEW_LENGTH) {
+                available = CONVERSATION_PREVIEW_LENGTH;
+            }
+            printf("    %.*s\n", (int)available, previews[offset].line);
+        }
     }
     return fflush(stdout) == 0;
 }
@@ -120,6 +140,7 @@ int conversation_view_select(const char *path)
     size_t cursor = 0;
     size_t group_cursor = 0;
     size_t group_count = 0;
+    bool show_text = false;
     const ConversationEvent **matches;
     int result = 0;
     const char *error;
@@ -151,7 +172,7 @@ int conversation_view_select(const char *path)
         conversation_close(&index);
         return 2;
     }
-    while (group_count != 0 ? draw_group(&terminal, &index, matches, group_count, group_cursor) :
+    while (group_count != 0 ? draw_group(&terminal, &index, matches, group_count, group_cursor, path, show_text) :
            draw_records(&terminal, &index, cursor)) {
         TerminalKey key;
         do {
@@ -163,6 +184,9 @@ int conversation_view_select(const char *path)
         if (group_count != 0) {
             if (key == KEY_ESCAPE) {
                 group_count = 0;
+                show_text = false;
+            } else if (key == KEY_SPACE) {
+                show_text = !show_text;
             } else {
                 group_cursor = move_cursor(group_cursor, group_count, key);
             }
