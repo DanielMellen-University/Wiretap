@@ -160,6 +160,50 @@ class PcapCli(unittest.TestCase):
                 self.assertFalse(self.dest.exists())
                 self.assert_no_stage()
 
+    def test_record_cap_allows_exact_eof_but_not_a_partial_export(self):
+        # Zero-byte packet records still consume a record slot and a 16-byte header.
+        exact = header() + record(b"", original=0) * 4096
+        self.source.write_bytes(exact)
+        saved = self.save()
+        self.assertEqual(saved.returncode, 0, saved.stderr)
+        self.assertEqual(self.dest.read_bytes(), exact)
+        result = run("open", "--summary", self.dest)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("Packets read: 4096", result.stdout)
+        self.assertNotIn("limit reached", result.stdout)
+        self.dest.unlink()
+        self.source.write_bytes(exact + record(b"omitted")[:16])
+        result = run("open", "--summary", self.source)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("Packets read: 4096", result.stdout)
+        self.assertIn("scan limit reached", result.stdout)
+        saved = self.save()
+        self.assertEqual(saved.returncode, 1, saved.stderr)
+        self.assertIn("4,096 records", saved.stderr)
+        self.assertFalse(self.dest.exists())
+        self.assert_no_stage()
+
+    def test_total_byte_cap_counts_headers_and_never_reads_the_next_body(self):
+        total = 64 * 1024 * 1024
+        packet_size = (total - 24 - 4 * 16) // 4
+        with self.source.open("wb") as file:
+            file.write(header(snaplen=16 * 1024 * 1024))
+            for _ in range(4):
+                file.write(struct.pack("<IIII", 1, 0, packet_size, packet_size))
+                file.seek(packet_size - 1, 1)
+                file.write(b"\0")
+            self.assertEqual(file.tell(), total)
+            file.write(record(b"x")[:16])
+        result = run("open", "--summary", self.source)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("scan limit reached", result.stdout)
+        self.assertIn("Packets read: 4", result.stdout)
+        saved = self.save()
+        self.assertEqual(saved.returncode, 1, saved.stderr)
+        self.assertIn("64 MiB", saved.stderr)
+        self.assertFalse(self.dest.exists())
+        self.assert_no_stage()
+
     def test_will_not_replace_a_file_or_the_input(self):
         self.source.write_bytes(header())
         self.dest.write_bytes(b"existing fixture")
