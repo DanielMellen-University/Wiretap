@@ -1,4 +1,5 @@
 """Save and reopen only generated offline PCAP fixtures via the real executable."""
+import os
 from pathlib import Path
 import struct
 import tempfile
@@ -201,6 +202,44 @@ class PcapCli(unittest.TestCase):
         saved = self.save()
         self.assertEqual(saved.returncode, 1, saved.stderr)
         self.assertIn("64 MiB", saved.stderr)
+        self.assertFalse(self.dest.exists())
+        self.assert_no_stage()
+
+    def test_refuses_source_and_destination_links_including_parent_directories(self):
+        self.source.write_bytes(header())
+        alias = self.root / "linked source.pcap"
+        target = self.root / "untouched.pcap"
+        real_dir = self.root / "real directory"
+        real_dir.mkdir()
+        (real_dir / "source.pcap").write_bytes(header())
+        parent_link = self.root / "linked directory"
+        try:
+            alias.symlink_to(self.source)
+            self.dest.symlink_to(target)
+            parent_link.symlink_to(real_dir, target_is_directory=True)
+        except (OSError, NotImplementedError) as error:
+            self.skipTest(f"symlink creation unavailable in this job: {error}")
+        cases = (("open", alias), ("open", parent_link / "source.pcap"),
+                 ("save", "--authorized", alias, target),
+                 ("save", "--authorized", self.source, self.dest),
+                 ("save", "--authorized", self.source, parent_link / "new.pcap"))
+        for command in cases:
+            with self.subTest(command=command[0]):
+                result = run(*command)
+                self.assertEqual(result.returncode, 1, result.stderr)
+                self.assertEqual(result.stdout, "")
+        self.assertTrue(self.dest.is_symlink())
+        self.assertTrue(parent_link.is_symlink())
+        self.assertFalse(target.exists())
+        self.assertEqual(list(real_dir.iterdir()), [real_dir / "source.pcap"])
+        self.assert_no_stage()
+
+    @unittest.skipUnless(hasattr(os, "mkfifo"), "POSIX-only special file fixture")
+    def test_special_file_is_rejected_without_waiting_for_a_writer(self):
+        os.mkfifo(self.source)
+        for result in (run("open", self.source), self.save()):
+            self.assertEqual(result.returncode, 1, result.stderr)
+            self.assertIn("regular", result.stderr)
         self.assertFalse(self.dest.exists())
         self.assert_no_stage()
 
