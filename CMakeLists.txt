@@ -98,6 +98,8 @@ if(BUILD_TESTING)
         add_test(NAME wiretap-filter-ui COMMAND "${Python3_EXECUTABLE}"
             "${CMAKE_CURRENT_SOURCE_DIR}/tests/filter_ui.py" "$<TARGET_FILE:wiretap-filter-ui-test>")
     endif()
+    add_test(NAME wiretap-bandwidth-cli COMMAND "${Python3_EXECUTABLE}"
+        "${CMAKE_CURRENT_SOURCE_DIR}/tests/bandwidth_cli.py" "$<TARGET_FILE:wiretap>")
     add_test(NAME wiretap-conversation-cli COMMAND "${Python3_EXECUTABLE}"
         "${CMAKE_CURRENT_SOURCE_DIR}/tests/conversation_cli.py" "$<TARGET_FILE:wiretap>"
         "$<TARGET_FILE:wiretap-conversation-test>")
