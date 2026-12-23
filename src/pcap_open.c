@@ -5,6 +5,7 @@
 #include "pcap_local.h"
 #include "pcap_scan.h"
 #include "summary.h"
+#include "view.h"
 
 #include <inttypes.h>
 #include <string.h>
@@ -36,6 +37,7 @@ typedef struct {
     bool summary_only;
     bool bounded;
     bool filtered;
+    bool recorded;
     PacketFilter filter;
 } Preview;
 
@@ -55,6 +57,9 @@ static int render_preview(Capture *capture, const Preview *options)
         capture->little_endian ? "little" : "big",
         capture->nanoseconds ? "nanosecond" : "microsecond",
         capture->snaplen, capture->linktype);
+    if (options->recorded) {
+        view_heading(stdout);
+    }
     while ((next = options->bounded ? pcap_scan_next(&scan, capture, &record, &error) :
             capture_next(capture, &record, &error)) == CAPTURE_NEXT_OK) {
         Packet packet = packet_decode(record.data, record.captured, capture->linktype);
@@ -65,6 +70,12 @@ static int render_preview(Capture *capture, const Preview *options)
         ++matched;
         summary_add(&summary, &packet, record.captured, record.original);
         if (options->summary_only || matched > options->limit) {
+            continue;
+        }
+        if (options->recorded) {
+            uint64_t millis = (uint64_t)record.seconds * 1000u +
+                record.fraction / (capture->nanoseconds ? 1000000u : 1000u);
+            view_recorded_row(stdout, millis, &packet, record.captured, record.original);
             continue;
         }
         printf("%" PRIu64 " | %" PRIu32 ".%0*" PRIu32 " s | captured %" PRIu32
@@ -135,6 +146,8 @@ int pcap_open_command(int argc, char **argv)
             custom_limit = true;
         } else if (allow_options && strcmp(arg, "--summary") == 0 && !options.summary_only) {
             options.summary_only = true;
+        } else if (allow_options && strcmp(arg, "--view-recorded") == 0 && !options.recorded) {
+            options.recorded = true;
         } else if (path == NULL && *arg != '\0' && strcmp(arg, "-") != 0 &&
             (!allow_options || *arg != '-')) {
             path = arg;
@@ -143,8 +156,8 @@ int pcap_open_command(int argc, char **argv)
             break;
         }
     }
-    if (path == NULL || (custom_limit && options.summary_only)) {
-        fputs("Usage: wiretap open [--filter <terms>] [--summary | --limit N] [--] <owned-file.pcap>\n",
+    if (path == NULL || (options.summary_only && (custom_limit || options.recorded))) {
+        fputs("Usage: wiretap open [--filter <terms>] [--summary | [--view-recorded] [--limit N]] [--] <owned-file.pcap>\n",
             stderr);
         return 2;
     }

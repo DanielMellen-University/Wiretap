@@ -95,6 +95,25 @@ class PcapCli(unittest.TestCase):
         self.assertEqual(rejected.stdout, "")
         self.assertNotIn("private token", rejected.stderr)
 
+    def test_selected_recorded_view_reuses_only_redacted_sentences(self):
+        body = b"GET /fixture-only-target HTTP/1.1\r\nX-Fixture: not-displayed\r\n\r\nfixture body"
+        http = ethernet(ipv4(tcp(payload=body, destination=80), protocol=6))
+        self.source.write_bytes(header() + record(ethernet(ipv4(udp()))) + record(http))
+        saved = self.save()
+        self.assertEqual(saved.returncode, 0, saved.stderr)
+        default = run("open", self.dest)
+        self.assertEqual(default.returncode, 0, default.stderr)
+        self.assertNotIn("HTTP", default.stdout)
+        result = run("open", "--view-recorded", "--filter", "tcp port 80", self.dest)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        legacy = run("--view-recorded", self.source)
+        self.assertEqual(legacy.returncode, 0, legacy.stderr)
+        http_row = next(line for line in legacy.stdout.splitlines() if "HTTP GET request" in line)
+        self.assertIn(http_row, result.stdout)
+        self.assertNotIn("UDP", result.stdout)
+        for text in ("fixture-only-target", "not-displayed", "fixture body"):
+            self.assertNotIn(text, result.stdout + result.stderr)
+
     def test_will_not_replace_a_file_or_the_input(self):
         self.source.write_bytes(header())
         self.dest.write_bytes(b"existing fixture")
