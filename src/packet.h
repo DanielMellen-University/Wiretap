@@ -30,6 +30,8 @@ typedef struct {
     bool has_icmp;
     uint8_t icmp_type;
     uint8_t icmp_code;
+    bool has_echo_id;
+    uint16_t echo_id;
 } Packet;
 
 Packet packet_decode(const uint8_t *data, size_t length, uint32_t linktype);

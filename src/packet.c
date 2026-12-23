@@ -56,6 +56,13 @@ static void decode_icmp(Packet *packet, const uint8_t *data, size_t available, b
     packet->has_icmp = true;
     packet->icmp_type = data[0];
     packet->icmp_code = data[1];
+    if (!packet->fragmented && data[1] == 0 &&
+        ((!v6 && (data[0] == 0 || data[0] == 8)) ||
+         (v6 && (data[0] == 128 || data[0] == 129)))) {
+        /* Echo pairs have a common identifier; errors do not carry one here. */
+        packet->has_echo_id = true;
+        packet->echo_id = big16(data + 4);
+    }
 }
 
 static void decode_transport(Packet *packet, const uint8_t *data,

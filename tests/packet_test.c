@@ -36,5 +36,26 @@ int main(void)
     frame[6] = 0x20;
     packet = packet_decode(frame, sizeof frame, 228);
     CHECK(packet.application == NULL && packet.application_length == 0);
+    frame[3] = 28;
+    frame[6] = 0;
+    frame[9] = 1;
+    frame[20] = 8;
+    frame[21] = 0;
+    frame[24] = 0x12;
+    frame[25] = 0x34;
+    packet = packet_decode(frame, 28, 228);
+    CHECK(packet.has_echo_id && packet.echo_id == 0x1234);
+    frame[20] = 0;
+    packet = packet_decode(frame, 28, 228);
+    CHECK(packet.has_echo_id && packet.echo_id == 0x1234);
+    packet = packet_decode(frame, 27, 228);
+    CHECK(!packet.has_echo_id);
+    frame[20] = 3;
+    packet = packet_decode(frame, 28, 228);
+    CHECK(!packet.has_echo_id);
+    frame[20] = 8;
+    frame[6] = 0x20;
+    packet = packet_decode(frame, 28, 228);
+    CHECK(!packet.has_echo_id);
     return 0;
 }
