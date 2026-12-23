@@ -121,8 +121,17 @@ static void decode_ipv4(Packet *packet, const uint8_t *data, size_t length)
     }
 }
 
+static bool ipv6_extension(uint8_t protocol)
+{
+    return protocol == 0 || protocol == 43 || protocol == 44 || protocol == 60;
+}
+
 static void decode_ipv6(Packet *packet, const uint8_t *data, size_t length)
 {
+    size_t declared;
+    size_t available;
+    unsigned extensions = 0;
+
     if (length < 40) {
         packet->note = "truncated IPv6 header";
         return;
@@ -135,15 +144,46 @@ static void decode_ipv6(Packet *packet, const uint8_t *data, size_t length)
     packet->source_ip = data + 8;
     packet->destination_ip = data + 24;
     packet->ip_protocol = data[6];
-    size_t declared = big16(data + 4);
-    size_t available = length - 40;
+    declared = big16(data + 4);
+    available = length - 40;
+    data += 40;
     if (available < declared) {
         packet->note = "truncated IPv6 packet";
     } else {
         available = declared;
     }
+    while (ipv6_extension(packet->ip_protocol)) {
+        size_t extension_length;
+        bool fragment = packet->ip_protocol == 44;
+
+        if (extensions++ == 8) {
+            packet->note = "more than eight IPv6 extension headers; transport not decoded";
+            return;
+        }
+        if (available < 8) {
+            packet->note = "truncated IPv6 extension header";
+            return;
+        }
+        extension_length = fragment ? 8u : ((size_t)data[1] + 1u) * 8u;
+        if (available < extension_length) {
+            packet->note = "truncated IPv6 extension header";
+            return;
+        }
+        packet->ip_protocol = data[0];
+        if (fragment) {
+            uint16_t flags = big16(data + 2);
+            packet->later_fragment = (flags & 0xfff8u) != 0;
+            packet->fragmented = packet->later_fragment || (flags & 1u) != 0;
+            if (packet->later_fragment) {
+                return;
+            }
+        }
+        data += extension_length;
+        available -= extension_length;
+        declared -= extension_length;
+    }
     if (declared != 0) {
-        decode_transport(packet, data + 40, available, declared);
+        decode_transport(packet, data, available, declared);
     }
 }
 

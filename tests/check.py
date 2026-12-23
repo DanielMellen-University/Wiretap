@@ -278,5 +278,30 @@ class CaptureTests(unittest.TestCase):
         self.assertIn("truncated ICMP header", result.stdout)
 
 
+    def test_ipv6_walks_common_extension_headers_to_udp(self):
+        hop = bytes((60, 0)) + bytes(6)
+        dest = bytes((17, 0)) + bytes(6)
+        frame = ethernet(ipv6(hop + dest + udp(), protocol=0), 0x86DD)
+        result = inspect(header() + record(frame))
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("UDP 41000 -> 4321", result.stdout)
+
+    def test_ipv6_later_fragment_does_not_decode_transport(self):
+        fragment = struct.pack("!BBHI", 17, 0, 8, 1)
+        frame = ethernet(ipv6(fragment + udp(), protocol=44), 0x86DD)
+        result = inspect(header() + record(frame))
+        self.assertIn("fragment", result.stdout)
+        self.assertNotIn("41000 -> 4321", result.stdout)
+
+    def test_ipv6_extension_bounds(self):
+        hop = bytes((0, 0)) + bytes(6)
+        frame = ethernet(ipv6(hop * 9 + udp(), protocol=0), 0x86DD)
+        result = inspect(header() + record(frame))
+        self.assertIn("more than eight IPv6 extension headers", result.stdout)
+        frame = ethernet(ipv6(hop[:-1], protocol=0), 0x86DD)
+        result = inspect(header() + record(frame))
+        self.assertIn("truncated IPv6 extension header", result.stdout)
+
+
 if __name__ == "__main__":
     unittest.main()
