@@ -1,0 +1,21 @@
+#ifndef WIRETAP_CONVERSATION_FILE_H
+#define WIRETAP_CONVERSATION_FILE_H
+
+#include "conversation.h"
+
+#define CONVERSATION_RECORDS 4096u
+#define CONVERSATION_BYTES (64u * 1024u * 1024u)
+
+typedef struct {
+    ConversationEvent *events;
+    size_t count;
+    uint32_t scanned;
+    bool limited;
+    bool nanoseconds;
+} ConversationFile;
+
+/* A bounded prefix of a saved PCAP. No application bytes are retained here. */
+const char *conversation_load(const char *path, ConversationFile *index);
+void conversation_close(ConversationFile *index);
+
+#endif
