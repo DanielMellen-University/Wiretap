@@ -1,12 +1,8 @@
 #include "interfaces.h"
 
+#include <ctype.h>
 #include <stdlib.h>
 #include <string.h>
-
-#if defined(__linux__)
-#include <dirent.h>
-#include <errno.h>
-#include <net/if.h>
 
 static const char *linux_kind(const char *name)
 {
@@ -38,11 +34,72 @@ static void linux_add(InterfaceList *list, const char *name)
     row->capturable = true;
 }
 
+/* Parse only the interface label of each /proc/net/dev record, never its counters. */
+bool interfaces_parse_linux(InterfaceList *list, FILE *input)
+{
+    char line[512];
+    while (fgets(line, (int)sizeof line, input) != NULL) {
+        char *name = line;
+        char *colon;
+        char *end;
+        char *number;
+        if (strchr(line, '\n') == NULL && !feof(input)) {
+            int byte;
+            while ((byte = fgetc(input)) != EOF && byte != '\n') {}
+            continue;
+        }
+        colon = strchr(line, ':');
+        if (colon == NULL) {
+            continue;
+        }
+        while (name < colon && isspace((unsigned char)*name)) {
+            ++name;
+        }
+        number = colon + 1;
+        while (isspace((unsigned char)*number)) {
+            ++number;
+        }
+        if (*number < '0' || *number > '9') {
+            continue;
+        }
+        end = colon;
+        while (end > name && isspace((unsigned char)end[-1])) {
+            --end;
+        }
+        *end = '\0';
+        if (name == end || strpbrk(name, " /\t\r\n") != NULL) {
+            continue;
+        }
+        linux_add(list, name);
+        if (list->truncated) {
+            break;
+        }
+    }
+    return !ferror(input);
+}
+
+#if defined(__linux__)
+#include <dirent.h>
+#include <errno.h>
+#include <net/if.h>
+
+static const char *linux_read_proc(InterfaceList *list)
+{
+    FILE *input = fopen("/proc/net/dev", "r");
+    bool read_ok;
+    if (input == NULL) {
+        return "Could not list network interfaces.";
+    }
+    read_ok = interfaces_parse_linux(list, input);
+    (void)fclose(input);
+    return read_ok ? NULL : "Could not finish reading network interface names.";
+}
+
 static const char *linux_read_sysfs(InterfaceList *list)
 {
     DIR *directory = opendir("/sys/class/net");
     if (directory == NULL) {
-        return "Could not list network interfaces.";
+        return linux_read_proc(list);
     }
     for (;;) {
         struct dirent *entry;

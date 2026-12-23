@@ -14,7 +14,25 @@ int main(void)
         {"lo", "lo", "Loopback", true},
         {"10.0.0.1", "Ethernet", "Ethernet", true},
     }, 4, false};
+    InterfaceList parsed = {0};
+    FILE *fixture = tmpfile();
     const Interface *selected;
+    CHECK(fixture != NULL);
+    CHECK(fputs("Inter-| Receive | Transmit\n"
+                " face |bytes packets| bytes packets\n"
+                "  lo: 25 1 0 0\n"
+                "  wlan0: 400 2 0 0\n"
+                "not an adapter: 40 2\n"
+                "invalid: counters did not start\n"
+                "      eth1 : 501 5\n", fixture) >= 0);
+    rewind(fixture);
+    CHECK(interfaces_parse_linux(&parsed, fixture));
+    CHECK(fclose(fixture) == 0);
+    CHECK(parsed.count == 3);
+    CHECK(strcmp(parsed.entries[0].kind, "Loopback") == 0);
+    CHECK(strcmp(parsed.entries[1].kind, "Wi-Fi") == 0);
+    CHECK(strcmp(parsed.entries[2].kind, "Ethernet") == 0);
+    CHECK(strcmp(parsed.entries[2].name, "eth1") == 0);
     interfaces_sort(&list);
     CHECK(strcmp(list.entries[0].selector, "10.0.0.1") == 0);
     CHECK(strcmp(list.entries[1].selector, "10.0.0.2") == 0);
