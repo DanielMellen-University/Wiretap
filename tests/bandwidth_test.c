@@ -97,6 +97,25 @@ static int host_ranking(void)
     return 0;
 }
 
+static int conversation_ranking(void)
+{
+    Bandwidth summary = {0};
+    BandwidthConversation sample[3] = {0};
+    const BandwidthConversation *result[2] = {0};
+    summary.conversations = sample;
+    summary.conversation_count = 3;
+    sample[0].total = (BandwidthTotals){1024, 1};
+    sample[1].total = (BandwidthTotals){320, 5};
+    sample[2].total = (BandwidthTotals){320, 5};
+    sample[1].key.protocol = 17;
+    sample[2].key.protocol = 6;
+    CHECK(bandwidth_top_conversations(&summary, BANDWIDTH_BYTES, result, 2) == 2);
+    CHECK(result[0] == &sample[0] && result[1] == &sample[2]);
+    CHECK(bandwidth_top_conversations(&summary, BANDWIDTH_PACKETS, result, 2) == 2);
+    CHECK(result[0] == &sample[2] && result[1] == &sample[1]);
+    return 0;
+}
+
 int main(void)
 {
     uint8_t address[16] = {192, 0, 2, 1};
@@ -119,5 +138,6 @@ int main(void)
     }
     CHECK(!bandwidth_add_local(&locals, &v6) && locals.count == BANDWIDTH_LOCAL_LIMIT);
     CHECK(host_counts() == 0 && conversation_counts() == 0 && host_ranking() == 0);
+    CHECK(conversation_ranking() == 0);
     return 0;
 }

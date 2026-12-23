@@ -199,3 +199,56 @@ size_t bandwidth_top_hosts(const Bandwidth *summary, BandwidthOrder order,
     }
     return count;
 }
+
+static int compare_numbers(unsigned a, unsigned b)
+{
+    return (a > b) - (a < b);
+}
+
+static int compare_endpoints(const ConversationEndpoint *a, const ConversationEndpoint *b)
+{
+    int address = memcmp(a->address, b->address, sizeof a->address);
+    return address != 0 ? address : compare_numbers(a->port, b->port);
+}
+
+static int compare_conversations(const BandwidthConversation *a, const BandwidthConversation *b,
+                                 BandwidthOrder order)
+{
+    int compared = compare_totals(&a->total, &b->total, order);
+    if (compared == 0) compared = compare_numbers(a->key.family, b->key.family);
+    if (compared == 0) compared = compare_endpoints(&a->key.a, &b->key.a);
+    if (compared == 0) compared = compare_endpoints(&a->key.b, &b->key.b);
+    if (compared == 0) compared = compare_numbers(a->key.protocol, b->key.protocol);
+    if (compared == 0) compared = compare_numbers(a->key.echo_id, b->key.echo_id);
+    if (compared == 0) compared = compare_numbers(a->key.vlan_count, b->key.vlan_count);
+    if (compared == 0) compared = compare_numbers(a->key.vlan_ids[0], b->key.vlan_ids[0]);
+    if (compared == 0) compared = compare_numbers(a->key.vlan_ids[1], b->key.vlan_ids[1]);
+    return compared;
+}
+
+size_t bandwidth_top_conversations(const Bandwidth *summary, BandwidthOrder order,
+                                   const BandwidthConversation **out, size_t limit)
+{
+    size_t count = 0;
+    if (limit > BANDWIDTH_RANK_LIMIT) {
+        limit = BANDWIDTH_RANK_LIMIT;
+    }
+    for (size_t i = 0; i < summary->conversation_count; ++i) {
+        const BandwidthConversation *candidate = &summary->conversations[i];
+        size_t position = 0;
+        while (position < count && compare_conversations(candidate, out[position], order) >= 0) {
+            ++position;
+        }
+        if (position >= limit) {
+            continue;
+        }
+        if (count < limit) {
+            ++count;
+        }
+        for (size_t j = count - 1u; j > position; --j) {
+            out[j] = out[j - 1u];
+        }
+        out[position] = candidate;
+    }
+    return count;
+}
