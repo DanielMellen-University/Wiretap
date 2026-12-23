@@ -1,5 +1,6 @@
 #define _POSIX_C_SOURCE 200809L
 #include "live.h"
+#include "linux_framing.h"
 
 #if defined(__linux__)
 #include <arpa/inet.h>
@@ -26,6 +27,7 @@ const char *live_platform_capture_to(const char *selector, FrameList *list,
                                      const LiveHooks *hooks)
 {
     unsigned index = if_nametoindex(selector);
+    unsigned hardware_type;
     struct sockaddr_ll binding = {0};
     int64_t started;
     const char *error = NULL;
@@ -41,6 +43,11 @@ const char *live_platform_capture_to(const char *selector, FrameList *list,
         return errno == EPERM || errno == EACCES ?
             LIVE_LINUX_PERMISSION :
             "Could not open the Linux packet socket.";
+    }
+    if (!linux_query_hardware_type(fd, selector, &hardware_type) ||
+        !linux_ethernet_framing(hardware_type)) {
+        (void)close(fd);
+        return "This interface does not have verified Ethernet or loopback framing. Choose another interface or open a saved PCAP.";
     }
     binding.sll_family = AF_PACKET;
     binding.sll_protocol = htons(ETH_P_ALL);
@@ -107,6 +114,12 @@ const char *live_platform_capture_to(const char *selector, FrameList *list,
             break;
         }
         ++read_count;
+        /* Fail closed on incomplete or changed framing before the packet parser. */
+        if (address_size < offsetof(struct sockaddr_ll, sll_addr) ||
+            received.sll_family != AF_PACKET || received.sll_ifindex != (int)index ||
+            !linux_frame_matches(hardware_type, (unsigned)received.sll_hatype)) {
+            continue;
+        }
         /* Never request promiscuous membership or describe other hosts' frames. */
         if (received.sll_pkttype != PACKET_HOST &&
             received.sll_pkttype != PACKET_OUTGOING) {

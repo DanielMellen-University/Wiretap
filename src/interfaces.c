@@ -1,4 +1,5 @@
 #include "interfaces.h"
+#include "linux_framing.h"
 
 #include <ctype.h>
 #include <stdlib.h>
@@ -31,7 +32,8 @@ static void linux_add(InterfaceList *list, const char *name)
     (void)strcpy(row->selector, name);
     (void)strcpy(row->name, name);
     row->kind = linux_kind(name);
-    row->capturable = true;
+    /* The inventory has a name, not evidence that its framing is supported. */
+    row->capturable = false;
 }
 
 /* Parse only the interface label of each /proc/net/dev record, never its counters. */
@@ -78,7 +80,17 @@ bool interfaces_parse_linux(InterfaceList *list, FILE *input)
     return !ferror(input);
 }
 
-#if defined(__linux__)
+#if defined(WIRETAP_TEST_INTERFACE_INVENTORY)
+static const char *platform_interfaces_read(InterfaceList *list)
+{
+    linux_add(list, "eth-test");
+    linux_add(list, "lo");
+    for (size_t i = 0; i < list->count; ++i) {
+        list->entries[i].capturable = true;
+    }
+    return NULL;
+}
+#elif defined(__linux__)
 #include <dirent.h>
 #include <errno.h>
 #include <net/if.h>
@@ -276,6 +288,14 @@ const char *interfaces_read(InterfaceList *list)
 {
     const char *error = platform_interfaces_read(list);
     if (error == NULL) {
+#if defined(__linux__) && !defined(WIRETAP_TEST_INTERFACE_INVENTORY)
+        for (size_t i = 0; i < list->count; ++i) {
+            unsigned type;
+            Interface *row = &list->entries[i];
+            row->capturable = linux_read_hardware_type(row->selector, &type) &&
+                              linux_ethernet_framing(type);
+        }
+#endif
         interfaces_sort(list);
     }
     return error;
