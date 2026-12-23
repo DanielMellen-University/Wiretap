@@ -93,6 +93,11 @@ def tls_hello(extensions=None, session=b"", suites=b"\x13\x01", compression=b"\0
     return b"\x16\x03\x01" + struct.pack("!H", len(handshake)) + handshake
 
 
+def tls_host_extension(host):
+    item = b"\0" + struct.pack("!H", len(host)) + host
+    return tls_extension(0, struct.pack("!H", len(item)) + item)
+
+
 def inspect(data, *args):
     with tempfile.TemporaryDirectory() as directory:
         path = Path(directory) / "offline capture.pcap"
@@ -351,6 +356,21 @@ class RecordedViewTests(unittest.TestCase):
         rows = result.stdout.splitlines()[1:]
         self.assertIn("The sender requested a secure connection (TLS ClientHello).", rows[0])
         self.assertTrue(all("TCP connection" in row for row in rows[1:]))
+
+    def test_saved_tls_prints_only_one_validated_advertised_hostname(self):
+        site = tls_host_extension(b"www.example.com")
+        valid = tls_hello(tls_extension(16, b"fixture-private-alpn") + site, session=b"fixture-session")
+        candidates = (valid, tls_hello(site + site), tls_hello(tls_host_extension(b"a\x1b.example")),
+                      tls_hello(tls_host_extension(b"a..example")), tls_hello(tls_host_extension(b"192.0.2.1")),
+                      tls_hello(tls_host_extension(b".invalid")), tls_hello(tls_host_extension(b"-no.example")))
+        packets = [ethernet(ipv6(tcp(flags=0x18, payload=data), protocol=6), 0x86DD) for data in candidates]
+        result = inspect(header() + b"".join(map(record, packets)), "--view-recorded")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        rows = result.stdout.splitlines()[1:]
+        self.assertIn("requested a secure connection and advertised www.example.com as its site.", rows[0])
+        self.assertTrue(all("TCP connection" in row for row in rows[1:]))
+        self.assertNotIn("fixture-private-alpn", result.stdout)
+        self.assertNotIn("fixture-session", result.stdout)
 
     def test_nanos_and_missing_endpoints(self):
         result = inspect(header(nano=True, linktype=12345) +
