@@ -4,8 +4,8 @@ Keep one independently testable feature per PR. Start from saved captures so use
 
 ## First milestone: offline preview
 
-- [ ] Open classic PCAP files on Linux and Windows. Print timestamps, captured lengths and readable packet metadata for Ethernet, IPv4, IPv6 and common transports.
-- [ ] Handle both byte orders, both timestamp precisions and incomplete input explicitly. Use generated synthetic fixtures for all tests.
+- [x] Open classic PCAP files on Linux and Windows. Print timestamps, captured lengths and readable packet metadata for Ethernet, IPv4, IPv6 and common transports.
+- [x] Handle both byte orders, both timestamp precisions and incomplete input explicitly. Use generated synthetic fixtures for all tests.
 
 ## Follow-ups
 
