@@ -128,6 +128,38 @@ class PcapCli(unittest.TestCase):
                 self.assertFalse(self.dest.exists())
                 self.assert_no_stage()
 
+    def test_corruption_after_a_valid_packet_does_not_publish_a_partial_file(self):
+        complete = header() + record(ethernet(ipv4(udp())))
+        defects = (
+            (b"partial header", "Incomplete packet header"),
+            (record(b"synthetic")[0:-1], "Incomplete packet bytes"),
+            (record(b"fixture", fraction=1000000), "Invalid fractional packet timestamp"),
+            (record(b"fixture", original=1), "Invalid packet lengths"),
+        )
+        for defect, diagnostic in defects:
+            with self.subTest(diagnostic=diagnostic):
+                self.source.write_bytes(complete + defect)
+                saved = self.save()
+                reopened = run("open", "--limit", "1", self.source)
+                for result in (saved, reopened):
+                    self.assertEqual(result.returncode, 1, result.stderr)
+                    self.assertIn(f"Packet 2: {diagnostic}", result.stderr)
+                self.assertIn("1 | 1.000000 s", reopened.stdout)
+                self.assertFalse(self.dest.exists())
+                self.assert_no_stage()
+
+    def test_rejects_partial_global_headers_or_pcapng_without_accessing_a_destination(self):
+        for fixture, diagnostic in ((header()[:23], "Incomplete PCAP file header"),
+                                    (bytes.fromhex("0a0d0d0a") + bytes(20), "PCAPNG is not supported")):
+            with self.subTest(diagnostic=diagnostic):
+                self.source.write_bytes(fixture)
+                for result in (run("open", self.source), self.save()):
+                    self.assertEqual(result.returncode, 1, result.stderr)
+                    self.assertIn(diagnostic, result.stderr)
+                    self.assertEqual(result.stdout, "")
+                self.assertFalse(self.dest.exists())
+                self.assert_no_stage()
+
     def test_will_not_replace_a_file_or_the_input(self):
         self.source.write_bytes(header())
         self.dest.write_bytes(b"existing fixture")
