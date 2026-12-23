@@ -372,6 +372,17 @@ class RecordedViewTests(unittest.TestCase):
         self.assertNotIn("fixture-private-alpn", result.stdout)
         self.assertNotIn("fixture-session", result.stdout)
 
+    def test_tls_encrypted_hello_does_not_label_an_outer_name_as_the_site(self):
+        name = tls_host_extension(b"cover.example")
+        encrypted_marker = tls_extension(0xFE0D, b"opaque-fixture")
+        packets = [ethernet(ipv4(tcp(flags=0x18, payload=tls_hello(extensions)), protocol=6))
+                   for extensions in (name + encrypted_marker, encrypted_marker + name)]
+        result = inspect(header() + b"".join(map(record, packets)), "--view-recorded")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(result.stdout.count("secure connection with hidden site details."), 2)
+        self.assertNotIn("cover.example", result.stdout)
+        self.assertNotIn("opaque-fixture", result.stdout)
+
     def test_nanos_and_missing_endpoints(self):
         result = inspect(header(nano=True, linktype=12345) +
                          record(b"synthetic", seconds=5, fraction=456789123, original=11),

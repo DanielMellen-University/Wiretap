@@ -108,6 +108,7 @@ bool tls_print_summary(FILE *out, const uint8_t *data, size_t length)
     Span extensions;
     Span name = {NULL, 0};
     bool seen_sni = false;
+    bool encrypted_hello = false;
     if (!hello_extensions(data, length, &extensions)) {
         return false;
     }
@@ -123,9 +124,13 @@ bool tls_print_summary(FILE *out, const uint8_t *data, size_t length)
                 return false;
             }
             seen_sni = true;
+        } else if (big16(header.data) == 0xfe0du) {
+            encrypted_hello = true; /* An outer name may only be a cover name. */
         }
     }
-    if (seen_sni) {
+    if (encrypted_hello) {
+        fputs("The sender requested a secure connection with hidden site details.", out);
+    } else if (seen_sni) {
         fprintf(out, "The sender requested a secure connection and advertised %.*s as its site.",
                 (int)name.length, (const char *)name.data);
     } else {
