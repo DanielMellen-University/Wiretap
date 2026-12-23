@@ -130,12 +130,18 @@ class RecordedViewTests(unittest.TestCase):
     def test_short_summaries_describe_only_observed_header_fields(self):
         packets = [ethernet(ipv4(tcp(flags=0x02), protocol=6)),
                    ethernet(ipv4(tcp(flags=0x12), protocol=6)),
+                   ethernet(ipv4(tcp(flags=0x11), protocol=6)),
+                   ethernet(ipv4(tcp(flags=0x14), protocol=6)),
+                   ethernet(ipv4(tcp(flags=0x10), protocol=6)),
                    ethernet(ipv4(udp())), ethernet(ipv4(bytes([8, 0, 0, 0]), protocol=1))]
         result = inspect(header() + b"".join(record(packet) for packet in packets),
                          "--view-recorded")
         self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertIn("Connection start, port 41000 to 443", result.stdout)
-        self.assertIn("Connection start reply, port 41000 to 443", result.stdout)
+        self.assertIn("asked to start a TCP connection from port 41000 to port 443.", result.stdout)
+        self.assertIn("answered a request to start a TCP connection from port 41000 to port 443.", result.stdout)
+        self.assertIn("asked to close a TCP connection from port 41000 to port 443.", result.stdout)
+        self.assertIn("reset a TCP connection from port 41000 to port 443.", result.stdout)
+        self.assertIn("sent an update on a TCP connection from port 41000 to port 443.", result.stdout)
         self.assertIn("Datagram, port 41000 to 4321", result.stdout)
         self.assertIn("Ping request", result.stdout)
 

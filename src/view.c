@@ -23,22 +23,25 @@ static void row_summary(FILE *out, const Packet *packet)
                 (packet->family == 6 && packet->icmp_type == 129))) {
         fputs("Ping reply", out);
     } else if (packet->has_ports) {
-        const char *description = "Datagram";
         if (packet->ip_protocol == 6) {
+            const char *action = "sent data on a";
             if ((packet->tcp_flags & 0x04u) != 0) {
-                description = "Connection reset";
+                action = "reset a";
             } else if ((packet->tcp_flags & 0x12u) == 0x12u) {
-                description = "Connection start reply";
+                action = "answered a request to start a";
             } else if ((packet->tcp_flags & 0x02u) != 0) {
-                description = "Connection start";
+                action = "asked to start a";
             } else if ((packet->tcp_flags & 0x01u) != 0) {
-                description = "Connection closing";
-            } else {
-                description = "Segment";
+                action = "asked to close a";
+            } else if ((packet->tcp_flags & 0x10u) != 0) {
+                action = "sent an update on a";
             }
+            fprintf(out, "The sender %s TCP connection from port %u to port %u.", action,
+                    (unsigned)packet->source_port, (unsigned)packet->destination_port);
+        } else {
+            fprintf(out, "Datagram, port %u to %u",
+                    (unsigned)packet->source_port, (unsigned)packet->destination_port);
         }
-        fprintf(out, "%s, port %u to %u", description,
-                (unsigned)packet->source_port, (unsigned)packet->destination_port);
     } else {
         fputs("No further details were identified for this packet.", out);
     }
