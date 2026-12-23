@@ -1,0 +1,54 @@
+"""Drive the actual offline CLI with synthetic frames, without sockets."""
+import pathlib
+import struct
+import subprocess
+import sys
+import tempfile
+
+
+def ip4(src, dst, protocol, data, flags=0):
+    return struct.pack(">BBHHHBBH4s4s", 0x45, 0, 20 + len(data), 0, flags,
+                       64, protocol, 0, bytes((192, 0, 2, src)),
+                       bytes((192, 0, 2, dst))) + data
+
+
+def tcp(src, dst, source_port, destination_port, flags, data=b""):
+    segment = struct.pack(">HHIIBBHHH", source_port, destination_port, 0, 0,
+                          0x50, flags, 0, 0, 0) + data
+    return ip4(src, dst, 6, segment)
+
+
+def pcap(packets, nanoseconds=True):
+    magic = 0xA1B23C4D if nanoseconds else 0xA1B2C3D4
+    header = struct.pack("<IHHIIII", magic, 2, 4, 0, 0, 65535, 101)
+    return header + b"".join(struct.pack("<IIII", sec, frac, len(frame), len(frame)) + frame
+                             for sec, frac, frame in packets)
+
+
+def follow(binary, ordinal, path):
+    return subprocess.run([binary, "--follow-record", str(ordinal), str(path)],
+                          capture_output=True, text=True, timeout=8)
+
+
+def main(binary):
+    with tempfile.TemporaryDirectory() as directory:
+        path = pathlib.Path(directory) / "conversation.pcap"
+        path.write_bytes(pcap([
+            (22, 123, tcp(2, 1, 80, 31000, 0x12)),
+            (21, 999999955, tcp(1, 2, 31000, 80, 0x02)),
+            (22, 122, tcp(2, 1, 80, 32000, 0x02)),
+            (22, 123, tcp(1, 2, 31000, 80, 0x18, b"private-sentinel")),
+            (22, 122, tcp(1, 2, 31000, 80, 0x10)),
+        ]))
+        result = follow(binary, 1, path)
+        assert result.returncode == 0, result.stderr
+        assert "TCP | A: 192.0.2.1:31000 | B: 192.0.2.2:80" in result.stdout
+        rows = [line for line in result.stdout.splitlines() if line.startswith("#")]
+        assert [row.split()[0] for row in rows] == ["#2", "#5", "#1", "#4"], rows
+        assert "21.999999955 s | A -> B" in rows[0]
+        assert "22.000000123 s | B -> A" in rows[2]
+        assert "private-sentinel" not in result.stdout
+
+
+if __name__ == "__main__":
+    main(sys.argv[1])
