@@ -90,5 +90,15 @@ int main(void)
     packet.destination_port = 5353;
     packet.source_port = 1234;
     CHECK(!filter_matches(&filter, &packet));
+    {
+        char too_long[FILTER_TEXT_LIMIT + 2];
+        memset(too_long, 'a', sizeof too_long - 1);
+        too_long[sizeof too_long - 1] = '\0';
+        CHECK(strstr(filter_parse(&filter, too_long), "too long") != NULL);
+        CHECK(strstr(filter_parse(&filter, "tcp \x1b[31m"), "ordinary") != NULL);
+        CHECK(strstr(filter_parse(&filter, "111.0.256.1"), "IP address") != NULL);
+        CHECK(strstr(filter_parse(&filter, "port -1"), "0 to 65535") != NULL);
+        CHECK(filter.count == 2); /* None of the invalid edits replaced the prior filter. */
+    }
     return 0;
 }

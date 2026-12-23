@@ -56,7 +56,14 @@ const char *filter_parse(PacketFilter *filter, const char *text)
 {
     PacketFilter candidate = {0};
     char word[FILTER_TEXT_LIMIT + 1];
-    if (strlen(text) > FILTER_TEXT_LIMIT) {
+    size_t length = 0;
+    for (; length <= FILTER_TEXT_LIMIT && text[length] != '\0'; ++length) {
+        unsigned char byte = (unsigned char)text[length];
+        if ((byte < 32 && byte != '\t') || byte > 126) {
+            return "Use ordinary letters, numbers, and spaces in a filter.";
+        }
+    }
+    if (length > FILTER_TEXT_LIMIT) {
         return "The filter is too long.";
     }
     while (next_word(&text, word)) {
@@ -87,6 +94,8 @@ const char *filter_parse(PacketFilter *filter, const char *text)
             term.kind = FILTER_IPV4_ADDRESS;
         } else if (PARSE_ADDRESS(AF_INET6, word, term.address) == 1) {
             term.kind = FILTER_IPV6_ADDRESS;
+        } else if (strchr(word, '.') != NULL || strchr(word, ':') != NULL) {
+            return "That IP address is not valid.";
         } else {
             return "That filter term is not recognized.";
         }
