@@ -155,6 +155,55 @@ static bool is_vlan(uint32_t type)
     return type == 0x8100u || type == 0x88a8u;
 }
 
+static const FieldSpec udp_fields[] = {
+    NUMBER(0, 2, "Source port", "Identifies the sender's UDP service or socket."),
+    NUMBER(2, 2, "Destination port", "Identifies the receiving UDP service or socket."),
+    NUMBER(4, 2, "Datagram length", "Declared bytes in this UDP header and its payload."),
+    HEX(6, 2, "Checksum", "Integrity value for UDP; not verified here."),
+};
+
+static bool transport_minimum(PacketDetail *detail, size_t offset, size_t visible_end,
+                              size_t declared_end, size_t minimum, bool fragmented,
+                              const char *malformed, const char *truncated)
+{
+    if (!fragmented && declared_end - offset < minimum) {
+        add_note(detail, offset, malformed);
+        return false;
+    }
+    if (visible_end - offset < minimum) {
+        add_note(detail, visible_end, truncated);
+        return false;
+    }
+    return true;
+}
+
+static void decode_udp(PacketDetail *detail, const uint8_t *data, size_t offset,
+                       size_t visible_end, size_t declared_end, bool fragmented)
+{
+    uint32_t length;
+    add_fields(detail, data, visible_end, "UDP", offset, udp_fields, ARRAY_LENGTH(udp_fields));
+    if (!transport_minimum(detail, offset, visible_end, declared_end, 8, fragmented,
+                           "UDP header cannot fit in the declared IP payload", "Truncated UDP header")) {
+        return;
+    }
+    if (!packet_detail_read_uint(data, visible_end, offset + 4, 2, &length) ||
+        length < 8 || (!fragmented && (size_t)length > declared_end - offset)) {
+        add_note(detail, offset + 4, "Malformed UDP datagram length");
+    } else if (!fragmented && (size_t)length > visible_end - offset) {
+        add_note(detail, visible_end, "UDP datagram ends before its declared length");
+    }
+}
+
+static void decode_transport(PacketDetail *detail, const uint8_t *data, size_t offset,
+                             size_t visible_end, size_t declared_end, uint32_t protocol,
+                             unsigned family, bool fragmented)
+{
+    (void)family;
+    if (protocol == 17u) {
+        decode_udp(detail, data, offset, visible_end, declared_end, fragmented);
+    }
+}
+
 static const FieldSpec ipv4_fields[] = {
     BITS(0, 1, "Version", "Identifies the IP header format.", 0xf0u, 4, 1),
     BITS(0, 1, "Header length", "Number of bytes in this IPv4 header, including options.", 0x0fu, 0, 4),
@@ -199,6 +248,14 @@ static void decode_ipv4(PacketDetail *detail, const uint8_t *data, size_t captur
     }
     if ((data[offset + 6] & 0x1fu) != 0 || data[offset + 7] != 0) {
         add_note(detail, offset + header_length, "Later IPv4 fragment; no transport header is assumed");
+        return;
+    }
+    size_t next = offset + header_length;
+    size_t declared_end = offset + (size_t)total;
+    size_t visible_end = captured < declared_end ? captured : declared_end;
+    if (next < visible_end) {
+        decode_transport(detail, data, next, visible_end, declared_end, data[offset + 9], 4u,
+                         (data[offset + 6] & 0x20u) != 0);
     }
 }
 
@@ -317,8 +374,10 @@ static void decode_ipv6(PacketDetail *detail, const uint8_t *data, size_t captur
     if (visible_end < declared_end) {
         add_note(detail, visible_end, "IPv6 packet ends before its declared payload length");
     }
-    if (declared != 0) {
-        (void)ipv6_extension_chain(detail, data, &next, visible_end, declared_end, &protocol, &fragmented);
+    if (declared != 0 &&
+        ipv6_extension_chain(detail, data, &next, visible_end, declared_end, &protocol, &fragmented) &&
+        next < visible_end) {
+        decode_transport(detail, data, next, visible_end, declared_end, protocol, 6u, fragmented);
     }
 }
 

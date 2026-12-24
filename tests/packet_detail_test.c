@@ -203,8 +203,30 @@ static void test_raw_formats(void)
     EXPECT(d.layer_count == 0 && d.notes[0].offset == 0);
 }
 
+static void test_udp(void)
+{
+    uint8_t packet[30] = {0x45, 0, 0, 28, 0, 0, 0, 0, 64, 17,
+                          0, 0, 192, 0, 2, 1, 198, 51, 100, 2,
+                          0x04, 0xd2, 0x10, 0xe1, 0, 8, 0, 0};
+    PacketDetail d = packet_detail_decode(packet, sizeof packet, sizeof packet, 228);
+    EXPECT(d.layer_count == 2 && strcmp(d.layers[1].name, "UDP") == 0);
+    EXPECT(strcmp(d.fields[d.layers[1].first_field].value, "1234") == 0);
+    EXPECT(d.fields[d.layers[1].first_field + 1].range.offset == 22);
+    packet[3] = 24;
+    d = packet_detail_decode(packet, sizeof packet, sizeof packet, 228);
+    EXPECT(d.layer_count == 2 && d.note_count == 1);
+    EXPECT(!d.fields[d.layers[1].first_field + 2].complete);
+    EXPECT(strstr(d.notes[0].message, "declared IP payload") != NULL);
+    packet[3] = 28;
+    packet[25] = 9;
+    d = packet_detail_decode(packet, sizeof packet, sizeof packet, 228);
+    EXPECT(d.note_count == 1 && d.notes[0].offset == 24);
+    EXPECT(strstr(d.notes[0].message, "Malformed UDP") != NULL);
+}
+
 int main(void)
 {
+    test_udp();
     test_raw_formats();
     test_ipv6_fragments();
     test_ipv6_extensions();
