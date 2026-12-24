@@ -370,8 +370,50 @@ static void test_saved_budget(void)
     EXPECT(failed == 0 && result.bytes_count == 0 && result.detail.layer_count == 0);
 }
 
+static void test_every_nested_prefix(void)
+{
+    uint8_t frame[90] = {0};
+    frame[12] = 0x81; /* VLAN */
+    frame[16] = 0x86;
+    frame[17] = 0xdd; /* IPv6 */
+    frame[18] = 0x60;
+    frame[23] = 32;
+    frame[24] = 44; /* Fragment */
+    frame[58] = 6; /* TCP after first fragment header */
+    frame[61] = 1; /* More fragments */
+    frame[78] = 0x60; /* 24-byte TCP header with four option bytes */
+    for (size_t present = 0; present <= sizeof frame; ++present) {
+        PacketDetail d = packet_detail_decode(frame, present, sizeof frame, 1);
+        EXPECT(d.captured == present && d.original == sizeof frame);
+        EXPECT(d.layer_count <= PACKET_DETAIL_MAX_LAYERS);
+        EXPECT(d.field_count <= PACKET_DETAIL_MAX_FIELDS);
+        EXPECT(d.note_count <= PACKET_DETAIL_MAX_NOTES);
+        for (size_t index = 0; index < d.layer_count; ++index) {
+            const DetailLayer *l = &d.layers[index];
+            EXPECT(l->offset <= present);
+            EXPECT(l->first_field <= d.field_count && l->field_count <= d.field_count - l->first_field);
+        }
+        for (size_t index = 0; index < d.field_count; ++index) {
+            const DetailField *f = &d.fields[index];
+            if (f->range.length != 0) {
+                EXPECT(f->range.offset < present && f->range.length <= present - f->range.offset);
+            } else {
+                EXPECT(!f->complete);
+            }
+        }
+        for (size_t index = 0; index < d.note_count; ++index) {
+            EXPECT(d.notes[index].offset <= present);
+        }
+        if (present == sizeof frame) {
+            EXPECT(d.layer_count == 5 && strcmp(d.layers[4].name, "TCP") == 0);
+            EXPECT(d.fields[d.field_count - 1].range.length == 4 && d.note_count == 0);
+        }
+    }
+}
+
 int main(void)
 {
+    test_every_nested_prefix();
     test_saved_budget();
     test_hex_selection();
     test_safe_hex();
