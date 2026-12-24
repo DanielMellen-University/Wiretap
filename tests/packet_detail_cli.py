@@ -87,6 +87,92 @@ class SavedPacketDetail(unittest.TestCase):
                 self.assertEqual(result.returncode, 2)
                 self.assertEqual(result.stdout, "")
 
+    def test_raw_flag_refuses_redirected_input_and_output_before_opening(self):
+        result = run("--inspect-record", 1, "--show-bytes", "does-not-exist.pcap")
+        self.assertEqual(result.returncode, 2)
+        self.assertEqual(result.stdout, "")
+        self.assertIn("interactive terminal input and output", result.stderr)
+        self.assertNotIn("Cannot open", result.stderr)
+
+    def interactive_raw(self, fixture, answer, field=3, expect_raw=True, rows=None, term="xterm"):
+        import errno
+        import os
+        import pty
+        import select
+        import time
+
+        master, slave = pty.openpty()
+        child = None
+        output = bytearray()
+
+        def read_chunk():
+            try:
+                return os.read(master, 4096)
+            except OSError as exc:
+                if exc.errno != errno.EIO:
+                    raise
+                return b""
+
+        def wait_for(needle):
+            deadline = time.monotonic() + 5
+            while needle not in output:
+                remaining = deadline - time.monotonic()
+                if remaining <= 0 or not select.select([master], [], [], remaining)[0]:
+                    self.fail(f"Did not observe {needle!r} from synthetic detail terminal")
+                received = read_chunk()
+                if not received:
+                    self.fail(f"Synthetic detail terminal ended before {needle!r}")
+                output.extend(received)
+
+        try:
+            child = subprocess.Popen(
+                [EXE, "--inspect-record", "1", "--show-bytes", "--field", str(field), str(fixture)],
+                stdin=slave, stdout=slave, stderr=slave, env={**os.environ, "TERM": term})
+            os.close(slave)
+            slave = None
+            wait_for(b"Press Y to show")
+            self.assertNotIn(b"Raw bytes |", output)
+            os.write(master, answer)
+            if expect_raw:
+                wait_for(b"Q, Esc, or Enter closes this view.")
+                os.write(master, b"q")
+            rc = child.wait(timeout=6)
+            while select.select([master], [], [], 0)[0]:
+                received = read_chunk()
+                if not received:
+                    break
+                output.extend(received)
+            return rc, bytes(output)
+        finally:
+            if child is not None and child.poll() is None:
+                child.kill()
+                child.wait(timeout=5)
+            if slave is not None:
+                os.close(slave)
+            os.close(master)
+
+    @unittest.skipUnless(sys.platform.startswith("linux"), "requires a POSIX PTY")
+    def test_declining_confirmation_does_not_fetch_or_display_raw_bytes(self):
+        result, output = self.interactive_raw("not-opened.pcap", b"q", expect_raw=False)
+        self.assertEqual(result, 0)
+        self.assertIn(b"Raw bytes were not shown", output)
+        self.assertNotIn(b"Cannot open", output)
+        self.assertNotIn(b"Raw bytes |", output)
+
+    @unittest.skipUnless(sys.platform.startswith("linux"), "requires a POSIX PTY")
+    def test_positive_consent_highlights_selected_span_and_contains_raw_to_alt_screen(self):
+        fixture = self.fixture(pcap_header() + record(ethernet(b"A\x1b\x7f\x80Z", b"\x88\xb5")))
+        result, output = self.interactive_raw(fixture, b"y")
+        self.assertEqual(result, 0)
+        start = output.index(b"\x1b[?1049h")
+        end = output.index(b"\x1b[?1049l")
+        body = output[start:end]
+        self.assertIn(b"[88][B5]", body)
+        self.assertIn(b"41  1B  7F  80  5A", body)
+        self.assertIn(b"A...Z", body)
+        self.assertNotIn(b"Raw bytes |", output[:start] + output[end:])
+        self.assertIn(b"*03 EtherType:", output[end:])
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

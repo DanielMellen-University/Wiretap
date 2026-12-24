@@ -19,7 +19,7 @@ static void usage(FILE *out)
           "Usage: wiretap [--interface <name|number> [--authorized]]\n"
           "Usage: wiretap --pick-interface\n"
           "Usage: wiretap --view-recorded <file.pcap>\n"
-          "Usage: wiretap --inspect-record <number> [--field N] [--] <file.pcap>\n"
+          "Usage: wiretap --inspect-record <number> [--field N] [--show-bytes] [--] <file.pcap>\n"
           "Usage: wiretap --bandwidth [--packets] [--local <IP>] [--] <file.pcap>\n"
           "Usage: wiretap --follow <file.pcap>\n"
           "Usage: wiretap --follow-record <packet-number> <file.pcap>\n"
