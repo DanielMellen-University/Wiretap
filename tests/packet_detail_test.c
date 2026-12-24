@@ -82,8 +82,28 @@ static void test_ipv4(void)
     EXPECT(d.note_count == 1 && d.notes[0].offset == 31);
 }
 
+static void test_ipv4_lengths(void)
+{
+    uint8_t frame[44] = {0};
+    PacketDetail d;
+    frame[12] = 8;
+    frame[14] = 0x46;
+    frame[17] = 28;
+    d = packet_detail_decode(frame, 36, sizeof frame, 1);
+    EXPECT(d.note_count == 1 && d.notes[0].offset == 36);
+    EXPECT(strcmp(d.fields[d.field_count - 1].name, "IPv4 options") == 0);
+    EXPECT(d.fields[d.field_count - 1].range.offset == 34);
+    EXPECT(d.fields[d.field_count - 1].range.length == 2);
+    d = packet_detail_decode(frame, 40, sizeof frame, 1);
+    EXPECT(d.note_count == 1 && d.notes[0].offset == 40);
+    frame[17] = 17;
+    d = packet_detail_decode(frame, sizeof frame, sizeof frame, 1);
+    EXPECT(d.note_count == 1 && strstr(d.notes[0].message, "Malformed IPv4") != NULL);
+}
+
 int main(void)
 {
+    test_ipv4_lengths();
     test_ipv4();
     test_vlan();
     test_ranges();

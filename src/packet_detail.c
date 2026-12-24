@@ -84,12 +84,12 @@ static void format_field(DetailField *field, const uint8_t *data,
     }
 }
 
-static void add_fields(PacketDetail *detail, const uint8_t *data, size_t limit,
+static DetailLayer *add_fields(PacketDetail *detail, const uint8_t *data, size_t limit,
                        const char *name, size_t offset, const FieldSpec *specs, size_t count)
 {
     DetailLayer *layer = add_layer(detail, name, offset);
     if (layer == NULL) {
-        return;
+        return NULL;
     }
     for (size_t index = 0; index < count && detail->field_count < PACKET_DETAIL_MAX_FIELDS; ++index) {
         const FieldSpec *spec = &specs[index];
@@ -102,6 +102,27 @@ static void add_fields(PacketDetail *detail, const uint8_t *data, size_t limit,
         format_field(field, data, limit, spec);
         ++layer->field_count;
     }
+    return layer;
+}
+
+static void add_opaque(PacketDetail *detail, DetailLayer *layer, size_t offset,
+                       size_t width, size_t limit, const char *name, const char *why)
+{
+    if (layer == NULL || width == 0 || detail->field_count == PACKET_DETAIL_MAX_FIELDS) {
+        return;
+    }
+    DetailField *field = &detail->fields[detail->field_count++];
+    field->name = name;
+    field->explanation = why;
+    field->range = packet_detail_range(offset, width, limit);
+    field->complete = field->range.length == width;
+    if (field->complete) {
+        (void)snprintf(field->value, sizeof field->value, "%zu bytes", width);
+    } else {
+        (void)snprintf(field->value, sizeof field->value, "%zu of %zu bytes",
+                       field->range.length, width);
+    }
+    ++layer->field_count;
 }
 
 static const FieldSpec ethernet_fields[] = {
@@ -138,9 +159,28 @@ static const FieldSpec ipv4_fields[] = {
 
 static void decode_ipv4(PacketDetail *detail, const uint8_t *data, size_t captured, size_t offset)
 {
-    add_fields(detail, data, captured, "IPv4", offset, ipv4_fields, ARRAY_LENGTH(ipv4_fields));
+    uint32_t total;
+    size_t header_length;
+    DetailLayer *layer = add_fields(detail, data, captured, "IPv4", offset,
+                                   ipv4_fields, ARRAY_LENGTH(ipv4_fields));
     if (captured - offset < 20) {
         add_note(detail, captured, "Truncated IPv4 fixed header");
+        return;
+    }
+    header_length = (size_t)(data[offset] & 15u) * 4u;
+    if (!packet_detail_read_uint(data, captured, offset + 2, 2, &total) ||
+        (data[offset] >> 4) != 4u || header_length < 20 || total < header_length) {
+        add_note(detail, offset, "Malformed IPv4 version, header length or total length");
+        return;
+    }
+    add_opaque(detail, layer, offset + 20, header_length - 20, captured,
+               "IPv4 options", "Optional header bytes; individual options are not decoded.");
+    if (captured - offset < header_length) {
+        add_note(detail, captured, "Truncated IPv4 options");
+        return;
+    }
+    if (captured - offset < (size_t)total) {
+        add_note(detail, captured, "IPv4 packet ends before its declared total length");
     }
 }
 
