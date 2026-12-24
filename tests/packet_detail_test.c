@@ -318,7 +318,7 @@ static void test_safe_hex(void)
     }
     input[PACKET_DETAIL_HEX_LIMIT] = 0xab;
     input[PACKET_DETAIL_HEX_LIMIT + 1] = 0xcd;
-    packet_detail_hex(out, input, sizeof input, sizeof input);
+    packet_detail_hex(out, input, sizeof input, sizeof input, (DetailRange){0, 0});
     rewind(out);
     size_t length = fread(actual, 1, sizeof actual - 1, out);
     actual[length] = '\0';
@@ -330,8 +330,33 @@ static void test_safe_hex(void)
     (void)fclose(out);
 }
 
+static void test_hex_selection(void)
+{
+    uint8_t input[14] = {0};
+    char actual[400];
+    FILE *out = tmpfile();
+    EXPECT(out != NULL);
+    if (out == NULL) {
+        return;
+    }
+    input[10] = 0x42;
+    input[11] = 0xab;
+    input[12] = 0xcd;
+    input[13] = 0xef;
+    packet_detail_hex(out, input, sizeof input, sizeof input, (DetailRange){11, SIZE_MAX});
+    rewind(out);
+    size_t length = fread(actual, 1, sizeof actual - 1, out);
+    actual[length] = '\0';
+    EXPECT(strstr(actual, "Selection is clipped") != NULL);
+    EXPECT(strstr(actual, " 42 [AB]") != NULL);
+    EXPECT(strstr(actual, "000C  [CD][EF]") != NULL);
+    EXPECT(strstr(actual, "[42]") == NULL);
+    (void)fclose(out);
+}
+
 int main(void)
 {
+    test_hex_selection();
     test_safe_hex();
     test_render_snapshot();
     test_arp();
