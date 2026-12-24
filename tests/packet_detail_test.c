@@ -263,8 +263,25 @@ static void test_icmp(void)
     EXPECT(d.layers[1].field_count == 3);
 }
 
+static void test_arp(void)
+{
+    uint8_t frame[] = {0,0,0,0,0,0, 0,0,0,0,0,0, 8,6, 0,1,8,0,6,4,0,1,
+                       2,0,0,0,0,1, 192,0,2,1, 0,0,0,0,0,0, 192,0,2,2};
+    PacketDetail d = packet_detail_decode(frame, sizeof frame, sizeof frame, 1);
+    EXPECT(d.layer_count == 2 && strcmp(d.layers[1].name, "ARP") == 0);
+    EXPECT(strcmp(d.fields[d.field_count - 1].value, "192.0.2.2") == 0);
+    EXPECT(d.fields[d.field_count - 1].range.offset == 38);
+    d = packet_detail_decode(frame, 40, sizeof frame, 1);
+    EXPECT(!d.fields[d.field_count - 1].complete && d.fields[d.field_count - 1].range.length == 2);
+    EXPECT(d.notes[0].offset == 40);
+    frame[18] = 7;
+    d = packet_detail_decode(frame, sizeof frame, sizeof frame, 1);
+    EXPECT(d.layers[1].field_count == 5 && strstr(d.notes[0].message, "Only ARP") != NULL);
+}
+
 int main(void)
 {
+    test_arp();
     test_icmp();
     test_tcp();
     test_udp();

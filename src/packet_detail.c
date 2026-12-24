@@ -448,6 +448,39 @@ static void decode_ipv6(PacketDetail *detail, const uint8_t *data, size_t captur
     }
 }
 
+#define ARP_BASE \
+    NUMBER(0, 2, "Hardware type", "Identifies the type of local network addresses."), \
+    HEX(2, 2, "Protocol type", "Identifies the network protocol whose address is being resolved."), \
+    NUMBER(4, 1, "Hardware length", "Byte length of each hardware address."), \
+    NUMBER(5, 1, "Protocol length", "Byte length of each network-layer address."), \
+    NUMBER(6, 2, "Operation", "One is a request and two is a reply.")
+
+static const FieldSpec arp_fields[] = { ARP_BASE };
+static const FieldSpec arp_ethernet_ipv4_fields[] = {
+    ARP_BASE,
+    MAC(8, "Sender MAC", "Hardware address advertised by the sender."),
+    {14, 4, "Sender IPv4", "IPv4 address advertised by the sender.", FIELD_IPV4, 0, 0, 0},
+    MAC(18, "Target MAC", "Hardware address listed for the target; it may be unknown in a request."),
+    {24, 4, "Target IPv4", "IPv4 address that the message is about.", FIELD_IPV4, 0, 0, 0},
+};
+#undef ARP_BASE
+
+static void decode_arp(PacketDetail *detail, const uint8_t *data, size_t captured, size_t offset)
+{
+    size_t available = captured - offset;
+    bool ethernet_ipv4 = available >= 8 && data[offset] == 0 && data[offset + 1] == 1 &&
+        data[offset + 2] == 8 && data[offset + 3] == 0 &&
+        data[offset + 4] == 6 && data[offset + 5] == 4;
+    add_fields(detail, data, captured, "ARP", offset,
+               ethernet_ipv4 ? arp_ethernet_ipv4_fields : arp_fields,
+               ethernet_ipv4 ? ARRAY_LENGTH(arp_ethernet_ipv4_fields) : ARRAY_LENGTH(arp_fields));
+    if (available < 8 || (ethernet_ipv4 && available < 28)) {
+        add_note(detail, captured, "Truncated ARP fields");
+    } else if (!ethernet_ipv4) {
+        add_note(detail, offset, "Only ARP with Ethernet and IPv4 addresses is decoded");
+    }
+}
+
 static void decode_ethernet(PacketDetail *detail, const uint8_t *data, size_t captured)
 {
     uint32_t type;
@@ -474,6 +507,8 @@ static void decode_ethernet(PacketDetail *detail, const uint8_t *data, size_t ca
         decode_ipv4(detail, data, captured, offset);
     } else if (type == 0x86ddu) {
         decode_ipv6(detail, data, captured, offset);
+    } else if (type == 0x0806u) {
+        decode_arp(detail, data, captured, offset);
     }
 }
 
