@@ -1,6 +1,7 @@
 #include "packet_detail.h"
 #include "packet_detail_render.h"
 #include "packet_detail_hex.h"
+#include "packet_detail_file.h"
 #include <stdio.h>
 #include <string.h>
 
@@ -354,8 +355,24 @@ static void test_hex_selection(void)
     (void)fclose(out);
 }
 
+static void test_saved_budget(void)
+{
+    SavedPacketDetail result = {0};
+    uint32_t failed = 17;
+    const char *message;
+    EXPECT(packet_detail_fetch_budget(0) == PACKET_DETAIL_RECORD_BYTES);
+    EXPECT(packet_detail_fetch_budget(PACKET_DETAIL_SCAN_BYTES - 7u) == 7u);
+    EXPECT(packet_detail_fetch_budget(PACKET_DETAIL_SCAN_BYTES) == 0u);
+    EXPECT(packet_detail_fetch_budget(SIZE_MAX) == 0u);
+    result.bytes_count = 42;
+    message = packet_detail_load_saved(NULL, PACKET_DETAIL_RECORD_LIMIT + 1u, true, &result, &failed);
+    EXPECT(message != NULL && strstr(message, "original saved record") != NULL);
+    EXPECT(failed == 0 && result.bytes_count == 0 && result.detail.layer_count == 0);
+}
+
 int main(void)
 {
+    test_saved_budget();
     test_hex_selection();
     test_safe_hex();
     test_render_snapshot();
