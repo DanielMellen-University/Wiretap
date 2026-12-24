@@ -93,21 +93,32 @@ static void wait_for_close(Terminal *terminal)
     }
 }
 
-static bool open_byte_screen(Terminal *terminal)
+static size_t byte_screen_limit(void)
 {
-    return terminal_screen_start(terminal);
+    unsigned rows;
+    unsigned columns;
+    terminal_screen_size(&rows, &columns);
+    if (rows < 8u || columns < 70u) {
+        return 0;
+    }
+    if (rows - 7u > PACKET_DETAIL_HEX_LIMIT / 12u) {
+        return PACKET_DETAIL_HEX_LIMIT;
+    }
+    return (size_t)(rows - 7u) * 12u;
 }
 
-static void render_bytes(Terminal *terminal, const DetailOptions *options, const SavedPacketDetail *saved)
+static void render_bytes(Terminal *terminal, const DetailOptions *options,
+                         const SavedPacketDetail *saved, size_t display_limit)
 {
     DetailRange selected = {0, 0};
+    size_t visible = saved->bytes_count < display_limit ? saved->bytes_count : display_limit;
     (void)printf("Saved packet %" PRIu32 " | raw byte prefix\n", options->selected);
     if (options->field != 0) {
         const DetailField *field = &saved->detail.fields[options->field - 1u];
         selected = field->range;
         (void)printf("Selected field %" PRIu32 ": %s\n", options->field, field->name);
     }
-    packet_detail_hex(stdout, saved->bytes, saved->bytes_count, saved->detail.captured, selected);
+    packet_detail_hex(stdout, saved->bytes, visible, saved->detail.captured, selected);
     (void)fputs("Q, Esc, or Enter closes this view. It also closes automatically.\n", stdout);
     if (fflush(stdout) == 0) {
         wait_for_close(terminal);
@@ -119,6 +130,7 @@ int packet_detail_command(int argc, char *argv[])
     DetailOptions options = {0};
     SavedPacketDetail saved;
     Terminal terminal = {0};
+    size_t display_limit = 0;
     uint32_t failed_record;
     const char *error;
     if (!parse_options(&options, argc, argv)) {
@@ -135,7 +147,8 @@ int packet_detail_command(int argc, char *argv[])
             (void)puts("Raw bytes were not shown.");
             return 0;
         }
-        if (!open_byte_screen(&terminal)) {
+        display_limit = byte_screen_limit();
+        if (display_limit == 0 || !terminal_screen_start(&terminal)) {
             terminal_stop(&terminal);
             (void)fputs("Wiretap: the terminal cannot provide a temporary raw byte screen.\n", stderr);
             return 2;
@@ -158,7 +171,7 @@ int packet_detail_command(int argc, char *argv[])
         return 2;
     }
     if (options.show_bytes) {
-        render_bytes(&terminal, &options, &saved);
+        render_bytes(&terminal, &options, &saved, display_limit);
         terminal_stop(&terminal);
     }
     packet_detail_render(stdout, options.selected, &saved.detail, options.field);

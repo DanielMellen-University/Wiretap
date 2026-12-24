@@ -125,6 +125,10 @@ class SavedPacketDetail(unittest.TestCase):
                 output.extend(received)
 
         try:
+            if rows is not None:
+                import fcntl
+                import termios
+                fcntl.ioctl(slave, termios.TIOCSWINSZ, struct.pack("HHHH", rows, 80, 0, 0))
             child = subprocess.Popen(
                 [EXE, "--inspect-record", "1", "--show-bytes", "--field", str(field), str(fixture)],
                 stdin=slave, stdout=slave, stderr=slave, env={**os.environ, "TERM": term})
@@ -172,6 +176,32 @@ class SavedPacketDetail(unittest.TestCase):
         self.assertIn(b"A...Z", body)
         self.assertNotIn(b"Raw bytes |", output[:start] + output[end:])
         self.assertIn(b"*03 EtherType:", output[end:])
+
+    def test_total_fetch_budget_is_cumulative_and_stops_before_the_next_body(self):
+        body = bytes(65536)
+        fixture = self.fixture(pcap_header(snaplen=200000) + record(body) * 16 +
+                               record(b"", captured=1, original=1))
+        result = run("--inspect-record", 17, fixture)
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("Packet 17: Offline detail fetch limit", result.stderr)
+        self.assertNotIn("Incomplete packet bytes", result.stderr)
+        self.assertEqual(result.stdout, "")
+
+    @unittest.skipUnless(sys.platform.startswith("linux"), "requires a POSIX PTY")
+    def test_small_viewport_clips_raw_bytes_without_scrolling(self):
+        fixture = self.fixture(pcap_header() + record(ethernet(bytes(100), b"\x88\xb5")))
+        result, output = self.interactive_raw(fixture, b"y", rows=10)
+        self.assertEqual(result, 0)
+        self.assertIn(b"showing 36 of 114 saved bytes", output)
+        self.assertNotIn(b"0024  ", output)
+
+    @unittest.skipUnless(sys.platform.startswith("linux"), "requires a POSIX PTY")
+    def test_without_temporary_screen_no_saved_file_is_opened(self):
+        result, output = self.interactive_raw("not-opened.pcap", b"y", expect_raw=False, term="dumb")
+        self.assertEqual(result, 2)
+        self.assertIn(b"cannot provide a temporary raw byte screen", output)
+        self.assertNotIn(b"Cannot open", output)
+        self.assertNotIn(b"Raw bytes |", output)
 
 
 if __name__ == "__main__":
