@@ -23,8 +23,25 @@ static void test_ranges(void)
     EXPECT(detail.layer_count == 0 && detail.field_count == 0);
 }
 
+
+static void test_wire_values(void)
+{
+    const uint8_t data[] = {0xff, 1, 2, 3, 4, 0};
+    uint32_t value = 99;
+    EXPECT(packet_detail_read_uint(data, sizeof data, 1, 4, &value));
+    EXPECT(value == 0x01020304u);
+    EXPECT(!packet_detail_read_uint(data, sizeof data, 4, 4, &value));
+    EXPECT(value == 0x01020304u);
+    EXPECT(!packet_detail_read_uint(data, sizeof data, SIZE_MAX, 2, &value));
+    EXPECT(!packet_detail_read_uint(data, sizeof data, 0, 5, &value));
+    EXPECT(!packet_detail_read_uint(NULL, 10, 0, 1, &value));
+    EXPECT(!packet_detail_read_uint(data, sizeof data, 0, 1, NULL));
+}
+
+
 int main(void)
 {
     test_ranges();
+    test_wire_values();
     return failures != 0;
 }

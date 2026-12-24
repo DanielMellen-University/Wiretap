@@ -52,4 +52,7 @@ DetailRange packet_detail_range(size_t offset, size_t width, size_t captured);
 PacketDetail packet_detail_decode(const uint8_t *data, size_t captured,
                                   size_t original, uint32_t linktype);
 
+bool packet_detail_read_uint(const uint8_t *data, size_t captured, size_t offset,
+                             size_t width, uint32_t *value);
+
 #endif
