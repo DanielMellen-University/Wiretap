@@ -212,6 +212,28 @@ class SavedPacketDetail(unittest.TestCase):
                 self.assertNotIn(b"Raw bytes |", output)
                 self.assertNotIn(b"\x1b[?1049h", output)
 
+    @unittest.skipUnless(sys.platform.startswith("linux"), "requires two POSIX PTYs")
+    def test_split_terminals_are_refused_before_consent_and_file_access(self):
+        import os
+        import pty
+        import termios
+
+        source, source_device = pty.openpty()
+        sink, sink_device = pty.openpty()
+        original_input_mode = termios.tcgetattr(source_device)
+        try:
+            result = subprocess.run(
+                [EXE, "--inspect-record", "1", "--show-bytes", "not-opened.pcap"],
+                stdin=source_device, stdout=sink_device, stderr=subprocess.PIPE,
+                text=True, timeout=5, check=False, env={**os.environ, "TERM": "xterm"})
+            self.assertEqual(result.returncode, 2)
+            self.assertIn("interactive terminal input and output", result.stderr)
+            self.assertNotIn("Cannot open", result.stderr)
+            self.assertEqual(termios.tcgetattr(source_device), original_input_mode)
+        finally:
+            for descriptor in (source, source_device, sink, sink_device):
+                os.close(descriptor)
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

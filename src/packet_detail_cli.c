@@ -1,3 +1,4 @@
+#define _POSIX_C_SOURCE 200809L
 #include "packet_detail_cli.h"
 #include "packet_detail_file.h"
 #include "packet_detail_render.h"
@@ -6,6 +7,10 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#if !defined(_WIN32)
+#include <sys/stat.h>
+#include <unistd.h>
+#endif
 
 typedef struct {
     const char *path;
@@ -57,6 +62,31 @@ static bool parse_options(DetailOptions *options, int argc, char *argv[])
         }
     }
     return options->path != NULL && options->path[0] != '\0';
+}
+
+static bool raw_terminal_endpoints_match(void)
+{
+#if defined(_WIN32)
+    /* The separate Windows console and VT-mode checks are still mandatory. */
+    return true;
+#else
+    struct stat input;
+    struct stat output;
+    if (fstat(STDIN_FILENO, &input) != 0 || fstat(STDOUT_FILENO, &output) != 0 ||
+        !S_ISCHR(input.st_mode) || !S_ISCHR(output.st_mode) ||
+        input.st_dev != output.st_dev || input.st_ino != output.st_ino ||
+        input.st_rdev != output.st_rdev) {
+        return false;
+    }
+#if defined(__linux__)
+    /* Do not let a forced TERM label make a direct Linux console eligible. */
+    const char *device = ttyname(STDOUT_FILENO);
+    if (device == NULL || strncmp(device, "/dev/pts/", 9) != 0) {
+        return false;
+    }
+#endif
+    return true;
+#endif
 }
 
 /* TERM labels outside this narrow list are not a promise of alternate-screen behavior. */
@@ -152,7 +182,7 @@ int packet_detail_command(int argc, char *argv[])
         return 2;
     }
     if (options.show_bytes) {
-        if (!terminal_available() || !terminal_start(&terminal)) {
+        if (!terminal_available() || !raw_terminal_endpoints_match() || !terminal_start(&terminal)) {
             (void)fputs("Wiretap: raw bytes require interactive terminal input and output.\n", stderr);
             return 2;
         }
