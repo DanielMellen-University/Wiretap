@@ -104,11 +104,39 @@ static const FieldSpec ethernet_fields[] = {
     HEX(12, 2, "EtherType", "Identifies the format of the next header or the VLAN tag."),
 };
 
+static const FieldSpec vlan_fields[] = {
+    BITS(0, 2, "Priority", "Relative traffic priority on this VLAN.", 0xe000u, 13, 1),
+    BITS(0, 2, "Drop eligible", "Indicates whether a switch may drop the frame first under congestion.", 0x1000u, 12, 1),
+    BITS(0, 2, "VLAN ID", "Identifies the logical network on this physical link.", 0x0fffu, 0, 1),
+    HEX(2, 2, "Encapsulated EtherType", "Identifies the next header inside the VLAN tag."),
+};
+
+static bool is_vlan(uint32_t type)
+{
+    return type == 0x8100u || type == 0x88a8u;
+}
+
 static void decode_ethernet(PacketDetail *detail, const uint8_t *data, size_t captured)
 {
+    uint32_t type;
+    size_t offset = 14;
+    unsigned tags = 0;
     add_fields(detail, data, captured, "Ethernet", 0, ethernet_fields, ARRAY_LENGTH(ethernet_fields));
-    if (captured < 14) {
+    if (!packet_detail_read_uint(data, captured, 12, 2, &type)) {
         add_note(detail, captured, "Truncated Ethernet header");
+        return;
+    }
+    while (is_vlan(type)) {
+        if (tags++ == 2) {
+            add_note(detail, offset, "Further VLAN tags are not decoded");
+            return;
+        }
+        add_fields(detail, data, captured, "VLAN", offset, vlan_fields, ARRAY_LENGTH(vlan_fields));
+        if (!packet_detail_read_uint(data, captured, offset + 2, 2, &type)) {
+            add_note(detail, captured, "Truncated VLAN tag");
+            return;
+        }
+        offset += 4;
     }
 }
 

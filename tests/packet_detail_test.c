@@ -54,8 +54,23 @@ static void test_ethernet(void)
     EXPECT(d.note_count == 1 && d.notes[0].offset == 13);
 }
 
+static void test_vlan(void)
+{
+    const uint8_t frame[] = {0,0,0,0,0,0, 0,0,0,0,0,0, 0x88,0xa8,
+                             0xb0,0x23,0x81,0, 0,0x33,0x81,0, 0,0x44,8,0};
+    PacketDetail d = packet_detail_decode(frame, sizeof frame, sizeof frame, 1);
+    EXPECT(d.layer_count == 3 && d.layers[2].offset == 18);
+    EXPECT(strcmp(d.fields[3].value, "5") == 0);
+    EXPECT(strcmp(d.fields[5].value, "35") == 0);
+    EXPECT(d.note_count == 1 && d.notes[0].offset == 22);
+    d = packet_detail_decode(frame, 15, sizeof frame, 1);
+    EXPECT(d.note_count == 1 && d.notes[0].offset == 15);
+    EXPECT(!d.fields[5].complete && d.fields[5].range.length == 1);
+}
+
 int main(void)
 {
+    test_vlan();
     test_ranges();
     test_wire_values();
     test_ethernet();
