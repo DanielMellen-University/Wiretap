@@ -189,8 +189,23 @@ static void test_ipv6_fragments(void)
     EXPECT(strstr(d.notes[0].message, "More than one") != NULL);
 }
 
+static void test_raw_formats(void)
+{
+    uint8_t raw[40] = {0x60};
+    PacketDetail d = packet_detail_decode(raw, sizeof raw, sizeof raw, 101);
+    EXPECT(d.layer_count == 1 && strcmp(d.layers[0].name, "IPv6") == 0);
+    EXPECT(d.fields[0].range.offset == 0 && d.note_count == 0);
+    d = packet_detail_decode(raw, sizeof raw, sizeof raw, 228);
+    EXPECT(d.layer_count == 1 && strstr(d.notes[0].message, "Malformed IPv4") != NULL);
+    d = packet_detail_decode(raw, sizeof raw, sizeof raw, 147);
+    EXPECT(d.layer_count == 0 && d.note_count == 1);
+    d = packet_detail_decode(NULL, 0, sizeof raw, 101);
+    EXPECT(d.layer_count == 0 && d.notes[0].offset == 0);
+}
+
 int main(void)
 {
+    test_raw_formats();
     test_ipv6_fragments();
     test_ipv6_extensions();
     test_ipv6();

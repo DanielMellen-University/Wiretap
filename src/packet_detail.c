@@ -358,10 +358,19 @@ PacketDetail packet_detail_decode(const uint8_t *data, size_t captured,
     detail.captured = captured;
     detail.original = original;
     detail.linktype = linktype;
+    uint32_t type = linktype & 0xffffu;
     if (data == NULL && captured != 0) {
         add_note(&detail, 0, "Packet bytes are unavailable");
-    } else if ((linktype & 0xffffu) == 1u) {
+    } else if (type == 1u) {
         decode_ethernet(&detail, data, captured);
+    } else if (type == 228u || (type == 101u && captured != 0 && (data[0] >> 4) == 4u)) {
+        decode_ipv4(&detail, data, captured, 0);
+    } else if (type == 229u || (type == 101u && captured != 0 && (data[0] >> 4) == 6u)) {
+        decode_ipv6(&detail, data, captured, 0);
+    } else if (type == 101u) {
+        add_note(&detail, 0, "Raw IP version is missing or unsupported");
+    } else {
+        add_note(&detail, 0, "Unsupported saved link type; headers are not guessed");
     }
     return detail;
 }
