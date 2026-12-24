@@ -13,7 +13,7 @@ DetailRange packet_detail_range(size_t offset, size_t width, size_t captured)
 }
 
 
-typedef enum { FIELD_DECIMAL, FIELD_HEX, FIELD_MAC } FieldKind;
+typedef enum { FIELD_DECIMAL, FIELD_HEX, FIELD_MAC, FIELD_IPV4 } FieldKind;
 
 typedef struct {
     size_t offset;
@@ -62,6 +62,12 @@ static void format_field(DetailField *field, const uint8_t *data,
         (void)snprintf(field->value, sizeof field->value, "%02X:%02X:%02X:%02X:%02X:%02X",
                        (unsigned)p[0], (unsigned)p[1], (unsigned)p[2],
                        (unsigned)p[3], (unsigned)p[4], (unsigned)p[5]);
+        return;
+    }
+    if (spec->kind == FIELD_IPV4) {
+        const uint8_t *p = data + field->range.offset;
+        (void)snprintf(field->value, sizeof field->value, "%u.%u.%u.%u",
+                       (unsigned)p[0], (unsigned)p[1], (unsigned)p[2], (unsigned)p[3]);
         return;
     }
     if (!packet_detail_read_uint(data, limit, field->range.offset, spec->width, &value)) {
@@ -116,6 +122,28 @@ static bool is_vlan(uint32_t type)
     return type == 0x8100u || type == 0x88a8u;
 }
 
+static const FieldSpec ipv4_fields[] = {
+    BITS(0, 1, "Version", "Identifies the IP header format.", 0xf0u, 4, 1),
+    BITS(0, 1, "Header length", "Number of bytes in this IPv4 header, including options.", 0x0fu, 0, 4),
+    BITS(1, 1, "Traffic class", "Differentiated services code used to classify traffic.", 0xfcu, 2, 1),
+    BITS(1, 1, "Congestion marks", "Explicit congestion notification bits.", 0x03u, 0, 1),
+    NUMBER(2, 2, "Total length", "Number of bytes in this IPv4 header and its payload."),
+    NUMBER(4, 2, "Identification", "Value shared by fragments of the same datagram."),
+    NUMBER(8, 1, "Time to live", "Remaining hop limit for this datagram."),
+    NUMBER(9, 1, "Protocol", "Numeric identifier for the header carried by IPv4."),
+    HEX(10, 2, "Header checksum", "Integrity value for IPv4 header bytes; not verified here."),
+    {12, 4, "Source address", "The IPv4 address listed as the sender.", FIELD_IPV4, 0, 0, 0},
+    {16, 4, "Destination address", "The IPv4 address listed as the recipient.", FIELD_IPV4, 0, 0, 0},
+};
+
+static void decode_ipv4(PacketDetail *detail, const uint8_t *data, size_t captured, size_t offset)
+{
+    add_fields(detail, data, captured, "IPv4", offset, ipv4_fields, ARRAY_LENGTH(ipv4_fields));
+    if (captured - offset < 20) {
+        add_note(detail, captured, "Truncated IPv4 fixed header");
+    }
+}
+
 static void decode_ethernet(PacketDetail *detail, const uint8_t *data, size_t captured)
 {
     uint32_t type;
@@ -137,6 +165,9 @@ static void decode_ethernet(PacketDetail *detail, const uint8_t *data, size_t ca
             return;
         }
         offset += 4;
+    }
+    if (type == 0x0800u) {
+        decode_ipv4(detail, data, captured, offset);
     }
 }
 

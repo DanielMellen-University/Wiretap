@@ -42,12 +42,12 @@ static void test_wire_values(void)
 
 static void test_ethernet(void)
 {
-    const uint8_t frame[] = {2, 0, 0, 0, 0, 2, 2, 0, 0, 0, 0, 1, 0x08, 0};
+    const uint8_t frame[] = {2, 0, 0, 0, 0, 2, 2, 0, 0, 0, 0, 1, 0x88, 0xb5};
     PacketDetail d = packet_detail_decode(frame, sizeof frame, sizeof frame, 1);
     EXPECT(d.layer_count == 1 && d.field_count == 3);
     EXPECT(strcmp(d.layers[0].name, "Ethernet") == 0);
     EXPECT(strcmp(d.fields[0].value, "02:00:00:00:00:02") == 0);
-    EXPECT(strcmp(d.fields[2].value, "0x0800") == 0);
+    EXPECT(strcmp(d.fields[2].value, "0x88B5") == 0);
     EXPECT(d.fields[2].range.offset == 12 && d.fields[2].range.length == 2);
     d = packet_detail_decode(frame, 13, sizeof frame, 1);
     EXPECT(!d.fields[2].complete && d.fields[2].range.length == 1);
@@ -68,8 +68,23 @@ static void test_vlan(void)
     EXPECT(!d.fields[5].complete && d.fields[5].range.length == 1);
 }
 
+static void test_ipv4(void)
+{
+    const uint8_t frame[] = {0,0,0,0,0,0, 0,0,0,0,0,0, 8,0, 0x45,0,0,20,
+                             0,42,0,0,64,17,0,0, 192,0,2,1,198,51,100,2};
+    PacketDetail d = packet_detail_decode(frame, sizeof frame, sizeof frame, 1);
+    EXPECT(d.layer_count == 2 && strcmp(d.layers[1].name,"IPv4") == 0);
+    EXPECT(strcmp(d.fields[4].value,"20") == 0);
+    EXPECT(strcmp(d.fields[12].value,"192.0.2.1") == 0);
+    EXPECT(d.fields[12].range.offset == 26 && d.fields[12].range.length == 4);
+    d = packet_detail_decode(frame, 31, sizeof frame, 1);
+    EXPECT(!d.fields[13].complete && d.fields[13].range.length == 1);
+    EXPECT(d.note_count == 1 && d.notes[0].offset == 31);
+}
+
 int main(void)
 {
+    test_ipv4();
     test_vlan();
     test_ranges();
     test_wire_values();
