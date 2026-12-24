@@ -218,11 +218,19 @@ static const FieldSpec extension_fields[] = {
     NUMBER(1, 1, "Header length units", "Extra header length in eight-byte units after the initial eight bytes."),
 };
 
+static const FieldSpec fragment_fields[] = {
+    NUMBER(0, 1, "Next header", "Identifies the header following the fragmentation information."),
+    BITS(2, 2, "Fragment offset", "Offset of this piece in units of eight bytes.", 0xfff8u, 3, 1),
+    BITS(2, 2, "More fragments", "Indicates that more pieces of this packet follow.", 1u, 0, 1),
+    NUMBER(4, 4, "Identification", "Value shared by fragments of the same IPv6 packet."),
+};
+
 static const char *extension_name(uint32_t protocol)
 {
     switch (protocol) {
     case 0: return "IPv6 Hop-by-Hop Options";
     case 43: return "IPv6 Routing";
+    case 44: return "IPv6 Fragment";
     case 60: return "IPv6 Destination Options";
     default: return NULL;
     }
@@ -230,19 +238,24 @@ static const char *extension_name(uint32_t protocol)
 
 /* Both limits are absolute and independent: Ethernet padding is outside declared_end. */
 static bool ipv6_extension_chain(PacketDetail *detail, const uint8_t *data, size_t *offset,
-                                 size_t visible_end, size_t declared_end, uint32_t *protocol)
+                                 size_t visible_end, size_t declared_end, uint32_t *protocol,
+                                 bool *fragmented)
 {
     unsigned count = 0;
+    bool seen_fragment = false;
     const char *name;
     while ((name = extension_name(*protocol)) != NULL) {
         size_t at = *offset;
         size_t width;
         DetailLayer *layer;
+        bool fragment = *protocol == 44u;
         if (count++ == 8) {
             add_note(detail, at, "More than eight IPv6 extensions; further headers are not decoded");
             return false;
         }
-        layer = add_fields(detail, data, visible_end, name, at, extension_fields, ARRAY_LENGTH(extension_fields));
+        layer = fragment
+            ? add_fields(detail, data, visible_end, name, at, fragment_fields, ARRAY_LENGTH(fragment_fields))
+            : add_fields(detail, data, visible_end, name, at, extension_fields, ARRAY_LENGTH(extension_fields));
         if (declared_end - at < 8) {
             add_note(detail, at, "IPv6 extension cannot fit in the declared payload");
             return false;
@@ -251,16 +264,30 @@ static bool ipv6_extension_chain(PacketDetail *detail, const uint8_t *data, size
             add_note(detail, visible_end, "Truncated IPv6 extension prefix");
             return false;
         }
-        width = ((size_t)data[at + 1] + 1u) * 8u;
+        width = fragment ? 8u : ((size_t)data[at + 1] + 1u) * 8u;
         if (width > declared_end - at) {
             add_note(detail, at + 1, "IPv6 extension length exceeds the declared payload");
             return false;
         }
-        add_opaque(detail, layer, at + 2, width - 2, visible_end,
-                   "Extension data", "Extension contents are not interpreted.");
+        if (!fragment) {
+            add_opaque(detail, layer, at + 2, width - 2, visible_end,
+                       "Extension data", "Extension contents are not interpreted.");
+        }
         if (width > visible_end - at) {
             add_note(detail, visible_end, "Truncated IPv6 extension data");
             return false;
+        }
+        if (fragment) {
+            if (seen_fragment) {
+                add_note(detail, at, "More than one IPv6 fragment header");
+                return false;
+            }
+            seen_fragment = true;
+            if (data[at + 2] != 0 || (data[at + 3] & 0xf8u) != 0) {
+                add_note(detail, at + width, "Later IPv6 fragment; no transport header is assumed");
+                return false;
+            }
+            *fragmented = (data[at + 3] & 1u) != 0;
         }
         *protocol = data[at];
         *offset += width;
@@ -286,11 +313,12 @@ static void decode_ipv6(PacketDetail *detail, const uint8_t *data, size_t captur
     size_t declared_end = next + (size_t)declared;
     size_t visible_end = captured < declared_end ? captured : declared_end;
     uint32_t protocol = data[offset + 6];
+    bool fragmented = false;
     if (visible_end < declared_end) {
         add_note(detail, visible_end, "IPv6 packet ends before its declared payload length");
     }
     if (declared != 0) {
-        (void)ipv6_extension_chain(detail, data, &next, visible_end, declared_end, &protocol);
+        (void)ipv6_extension_chain(detail, data, &next, visible_end, declared_end, &protocol, &fragmented);
     }
 }
 

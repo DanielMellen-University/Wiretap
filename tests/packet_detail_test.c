@@ -168,8 +168,30 @@ static void test_ipv6_extensions(void)
     EXPECT(strstr(d.notes[0].message, "eight") != NULL);
 }
 
+static void test_ipv6_fragments(void)
+{
+    uint8_t frame[70] = {0};
+    PacketDetail d;
+    frame[12] = 0x86;
+    frame[13] = 0xdd;
+    frame[14] = 0x60;
+    frame[19] = 16;
+    frame[20] = 44;
+    frame[54] = 44;
+    frame[57] = 9;
+    d = packet_detail_decode(frame, sizeof frame, sizeof frame, 1);
+    EXPECT(d.layer_count == 3 && strcmp(d.layers[2].name, "IPv6 Fragment") == 0);
+    EXPECT(strcmp(d.fields[d.layers[2].first_field + 1].value, "1") == 0);
+    EXPECT(d.note_count == 1 && strstr(d.notes[0].message, "Later IPv6") != NULL);
+    frame[57] = 0;
+    d = packet_detail_decode(frame, sizeof frame, sizeof frame, 1);
+    EXPECT(d.layer_count == 4 && d.note_count == 1);
+    EXPECT(strstr(d.notes[0].message, "More than one") != NULL);
+}
+
 int main(void)
 {
+    test_ipv6_fragments();
     test_ipv6_extensions();
     test_ipv6();
     test_ipv4_fragments();
