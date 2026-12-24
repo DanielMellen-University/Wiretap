@@ -13,7 +13,7 @@ DetailRange packet_detail_range(size_t offset, size_t width, size_t captured)
 }
 
 
-typedef enum { FIELD_DECIMAL, FIELD_HEX, FIELD_MAC, FIELD_IPV4 } FieldKind;
+typedef enum { FIELD_DECIMAL, FIELD_HEX, FIELD_MAC, FIELD_IPV4, FIELD_IPV6 } FieldKind;
 
 typedef struct {
     size_t offset;
@@ -49,6 +49,11 @@ static DetailLayer *add_layer(PacketDetail *detail, const char *name, size_t off
     return layer;
 }
 
+static unsigned address_group(const uint8_t *p)
+{
+    return ((unsigned)p[0] << 8) | (unsigned)p[1];
+}
+
 static void format_field(DetailField *field, const uint8_t *data,
                          size_t limit, const FieldSpec *spec)
 {
@@ -68,6 +73,13 @@ static void format_field(DetailField *field, const uint8_t *data,
         const uint8_t *p = data + field->range.offset;
         (void)snprintf(field->value, sizeof field->value, "%u.%u.%u.%u",
                        (unsigned)p[0], (unsigned)p[1], (unsigned)p[2], (unsigned)p[3]);
+        return;
+    }
+    if (spec->kind == FIELD_IPV6) {
+        const uint8_t *p = data + field->range.offset;
+        (void)snprintf(field->value, sizeof field->value, "%x:%x:%x:%x:%x:%x:%x:%x",
+                       address_group(p), address_group(p + 2), address_group(p + 4), address_group(p + 6),
+                       address_group(p + 8), address_group(p + 10), address_group(p + 12), address_group(p + 14));
         return;
     }
     if (!packet_detail_read_uint(data, limit, field->range.offset, spec->width, &value)) {
@@ -190,6 +202,35 @@ static void decode_ipv4(PacketDetail *detail, const uint8_t *data, size_t captur
     }
 }
 
+static const FieldSpec ipv6_fields[] = {
+    BITS(0, 1, "Version", "Identifies the IP header format.", 0xf0u, 4, 1),
+    BITS(0, 4, "Traffic class", "Traffic handling and congestion bits.", 0x0ff00000u, 20, 1),
+    BITS(0, 4, "Flow label", "Value intended to identify packets in the same flow.", 0x000fffffu, 0, 1),
+    NUMBER(4, 2, "Payload length", "Declared bytes after the fixed IPv6 header."),
+    NUMBER(6, 1, "Next header", "Identifier for the following extension or transport header."),
+    NUMBER(7, 1, "Hop limit", "Remaining hop limit for this packet."),
+    {8, 16, "Source address", "The IPv6 address listed as the sender.", FIELD_IPV6, 0, 0, 0},
+    {24, 16, "Destination address", "The IPv6 address listed as the recipient.", FIELD_IPV6, 0, 0, 0},
+};
+
+static void decode_ipv6(PacketDetail *detail, const uint8_t *data, size_t captured, size_t offset)
+{
+    uint32_t declared;
+    add_fields(detail, data, captured, "IPv6", offset, ipv6_fields, ARRAY_LENGTH(ipv6_fields));
+    if (captured - offset < 40) {
+        add_note(detail, captured, "Truncated IPv6 fixed header");
+        return;
+    }
+    if ((data[offset] >> 4) != 6u ||
+        !packet_detail_read_uint(data, captured, offset + 4, 2, &declared)) {
+        add_note(detail, offset, "Malformed IPv6 version");
+        return;
+    }
+    if ((size_t)declared > captured - offset - 40) {
+        add_note(detail, captured, "IPv6 packet ends before its declared payload length");
+    }
+}
+
 static void decode_ethernet(PacketDetail *detail, const uint8_t *data, size_t captured)
 {
     uint32_t type;
@@ -214,6 +255,8 @@ static void decode_ethernet(PacketDetail *detail, const uint8_t *data, size_t ca
     }
     if (type == 0x0800u) {
         decode_ipv4(detail, data, captured, offset);
+    } else if (type == 0x86ddu) {
+        decode_ipv6(detail, data, captured, offset);
     }
 }
 

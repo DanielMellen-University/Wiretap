@@ -117,8 +117,32 @@ static void test_ipv4_fragments(void)
     EXPECT(strstr(d.notes[0].message, "Later IPv4 fragment") != NULL);
 }
 
+static void test_ipv6(void)
+{
+    uint8_t frame[54] = {0};
+    PacketDetail d;
+    frame[12] = 0x86;
+    frame[13] = 0xdd;
+    frame[14] = 0x60;
+    frame[19] = 10;
+    frame[20] = 17;
+    frame[21] = 64;
+    frame[22] = 0x20;
+    frame[23] = 1;
+    frame[24] = 0x0d;
+    frame[25] = 0xb8;
+    frame[37] = 1;
+    d = packet_detail_decode(frame, sizeof frame, sizeof frame, 1);
+    EXPECT(d.layer_count == 2 && strcmp(d.layers[1].name, "IPv6") == 0);
+    EXPECT(strcmp(d.fields[9].value, "2001:db8:0:0:0:0:0:1") == 0);
+    EXPECT(d.fields[9].range.offset == 22 && d.fields[9].range.length == 16);
+    EXPECT(d.note_count == 1 && d.notes[0].offset == sizeof frame);
+    EXPECT(strstr(d.notes[0].message, "declared payload length") != NULL);
+}
+
 int main(void)
 {
+    test_ipv6();
     test_ipv4_fragments();
     test_ipv4_lengths();
     test_ipv4();
