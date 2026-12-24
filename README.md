@@ -69,6 +69,51 @@ Only the saved view reads these application fields. It never displays HTTP paths
 
 The parsers use bounded message framing for [DNS](https://www.rfc-editor.org/rfc/rfc1035), [HTTP/1](https://www.rfc-editor.org/rfc/rfc9112), and [TLS ClientHello and server names](https://www.rfc-editor.org/rfc/rfc6066).
 
+## Inspect a packet in a saved capture
+
+Use a classic PCAP you are authorized to inspect. Select its original,
+one-based record number, not its row in a filtered list:
+
+~~~sh
+./build/wiretap --inspect-record 2 summaries.pcap
+./build/wiretap --inspect-record 2 --field 3 --show-bytes summaries.pcap
+~~~
+
+The ordinary detail view lists recognized link, network and transport
+headers, their fields, and what each field means. This includes Ethernet,
+up to two VLAN tags, Ethernet/IPv4 ARP, IPv4 and IPv6 (including raw IP),
+selected IPv6 extensions, TCP, UDP, ICMP, and ICMPv6. It does not
+reassemble fragments, decode application data, or verify checksums.
+Later fragments and unsupported framing are explained without guessing
+their headers. The [IPv4](https://www.rfc-editor.org/info/rfc791/),
+[IPv6](https://www.rfc-editor.org/info/rfc8200/) and
+[TCP](https://www.rfc-editor.org/info/rfc9293/) specifications describe
+the corresponding header formats.
+
+Field numbers appear beside each field. `--field` marks one field and
+its zero-based, half-open byte range: for example, `[12,14)` means bytes
+12 and 13. An incomplete field is not interpreted. If the original
+packet was longer than the record, the view shows the first missing byte
+separately from protocol-length issues. A file that ends inside a PCAP
+record is an error, not a valid shortened packet.
+
+Raw data is hidden by default. `--show-bytes` requires both terminal input
+and output and a fresh **Y** before any saved file is read. It opens a
+temporary screen with a bounded hex/ASCII prefix; brackets identify the
+selected field bytes in hex. Nonprintable ASCII, control bytes, and bytes
+above ASCII are printed as dots in the ASCII column. **Q**, **Esc** or
+**Enter** closes the raw screen; it also closes automatically. Raw data can
+be private even in this limited view, and external terminal recording can
+still see it. Wiretap does not save or send these bytes, and redirected
+raw output is refused.
+
+The inspector reads at most 1,024 saved record headers, 64 KiB per saved
+record, and 1 MiB of saved packet bodies in total. It does not read past
+the selected record. The raw screen displays at most the first 256
+saved bytes of that record, and fewer if the terminal is short. It is
+available only for saved files, not live capture; the live header-only
+view and its consent remain unchanged.
+
 ## Follow a conversation in a saved capture
 
 Use a classic PCAP file you have permission to inspect. Run `wiretap --follow summaries.pcap`, pick a packet with **Up/Down**, then press **Enter**. The first screen lists TCP, UDP, and echo packets that can be grouped; the conversation page shows both directions in timestamp order. **Esc** goes back and **Q** quits.
