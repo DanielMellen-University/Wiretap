@@ -75,10 +75,10 @@ static void test_ipv4(void)
     PacketDetail d = packet_detail_decode(frame, sizeof frame, sizeof frame, 1);
     EXPECT(d.layer_count == 2 && strcmp(d.layers[1].name,"IPv4") == 0);
     EXPECT(strcmp(d.fields[4].value,"20") == 0);
-    EXPECT(strcmp(d.fields[12].value,"192.0.2.1") == 0);
-    EXPECT(d.fields[12].range.offset == 26 && d.fields[12].range.length == 4);
+    EXPECT(strcmp(d.fields[15].value,"192.0.2.1") == 0);
+    EXPECT(d.fields[15].range.offset == 26 && d.fields[15].range.length == 4);
     d = packet_detail_decode(frame, 31, sizeof frame, 1);
-    EXPECT(!d.fields[13].complete && d.fields[13].range.length == 1);
+    EXPECT(!d.fields[16].complete && d.fields[16].range.length == 1);
     EXPECT(d.note_count == 1 && d.notes[0].offset == 31);
 }
 
@@ -101,8 +101,25 @@ static void test_ipv4_lengths(void)
     EXPECT(d.note_count == 1 && strstr(d.notes[0].message, "Malformed IPv4") != NULL);
 }
 
+static void test_ipv4_fragments(void)
+{
+    uint8_t frame[42] = {0};
+    PacketDetail d;
+    frame[12] = 8;
+    frame[14] = 0x45;
+    frame[17] = 28;
+    frame[20] = 0x20;
+    frame[21] = 1;
+    d = packet_detail_decode(frame, sizeof frame, sizeof frame, 1);
+    EXPECT(strcmp(d.fields[11].value, "1") == 0);
+    EXPECT(strcmp(d.fields[10].value, "1") == 0);
+    EXPECT(d.note_count == 1 && d.notes[0].offset == 34);
+    EXPECT(strstr(d.notes[0].message, "Later IPv4 fragment") != NULL);
+}
+
 int main(void)
 {
+    test_ipv4_fragments();
     test_ipv4_lengths();
     test_ipv4();
     test_vlan();

@@ -150,6 +150,9 @@ static const FieldSpec ipv4_fields[] = {
     BITS(1, 1, "Congestion marks", "Explicit congestion notification bits.", 0x03u, 0, 1),
     NUMBER(2, 2, "Total length", "Number of bytes in this IPv4 header and its payload."),
     NUMBER(4, 2, "Identification", "Value shared by fragments of the same datagram."),
+    BITS(6, 2, "Do not fragment", "Requests that routers not split this datagram.", 0x4000u, 14, 1),
+    BITS(6, 2, "More fragments", "Indicates further pieces follow this fragment.", 0x2000u, 13, 1),
+    BITS(6, 2, "Fragment offset", "Position of this piece in eight-byte units; nonzero is not a transport header.", 0x1fffu, 0, 1),
     NUMBER(8, 1, "Time to live", "Remaining hop limit for this datagram."),
     NUMBER(9, 1, "Protocol", "Numeric identifier for the header carried by IPv4."),
     HEX(10, 2, "Header checksum", "Integrity value for IPv4 header bytes; not verified here."),
@@ -181,6 +184,9 @@ static void decode_ipv4(PacketDetail *detail, const uint8_t *data, size_t captur
     }
     if (captured - offset < (size_t)total) {
         add_note(detail, captured, "IPv4 packet ends before its declared total length");
+    }
+    if ((data[offset + 6] & 0x1fu) != 0 || data[offset + 7] != 0) {
+        add_note(detail, offset + header_length, "Later IPv4 fragment; no transport header is assumed");
     }
 }
 
