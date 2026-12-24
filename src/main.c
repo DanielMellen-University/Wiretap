@@ -7,6 +7,7 @@
 #include "view.h"
 #include "conversation_view.h"
 #include "bandwidth_file.h"
+#include "packet_detail_cli.h"
 #include <inttypes.h>
 #include <stdio.h>
 #include <string.h>
@@ -18,6 +19,7 @@ static void usage(FILE *out)
           "Usage: wiretap [--interface <name|number> [--authorized]]\n"
           "Usage: wiretap --pick-interface\n"
           "Usage: wiretap --view-recorded <file.pcap>\n"
+          "Usage: wiretap --inspect-record <number> [--field N] [--] <file.pcap>\n"
           "Usage: wiretap --bandwidth [--packets] [--local <IP>] [--] <file.pcap>\n"
           "Usage: wiretap --follow <file.pcap>\n"
           "Usage: wiretap --follow-record <packet-number> <file.pcap>\n"
@@ -140,6 +142,9 @@ int main(int argc, char *argv[])
     }
     if (argc == 3 && strcmp(argv[1], "--view-recorded") == 0) {
         return view_recorded(argv[2]);
+    }
+    if (argc >= 2 && strcmp(argv[1], "--inspect-record") == 0) {
+        return packet_detail_command(argc - 2, argv + 2);
     }
     if (argc >= 2 && strcmp(argv[1], "--bandwidth") == 0) {
         return bandwidth_file(argc - 2, argv + 2);
