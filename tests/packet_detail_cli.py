@@ -99,6 +99,7 @@ class SavedPacketDetail(unittest.TestCase):
         import os
         import pty
         import select
+        import termios
         import time
 
         master, slave = pty.openpty()
@@ -127,13 +128,16 @@ class SavedPacketDetail(unittest.TestCase):
         try:
             if rows is not None:
                 import fcntl
-                import termios
                 fcntl.ioctl(slave, termios.TIOCSWINSZ, struct.pack("HHHH", rows, 80, 0, 0))
+            original_mode = termios.tcgetattr(slave)
+            env = dict(os.environ)
+            if term is None:
+                env.pop("TERM", None)
+            else:
+                env["TERM"] = term
             child = subprocess.Popen(
                 [EXE, "--inspect-record", "1", "--show-bytes", "--field", str(field), str(fixture)],
-                stdin=slave, stdout=slave, stderr=slave, env={**os.environ, "TERM": term})
-            os.close(slave)
-            slave = None
+                stdin=slave, stdout=slave, stderr=slave, env=env)
             wait_for(b"Press Y to show")
             self.assertNotIn(b"Raw bytes |", output)
             os.write(master, answer)
@@ -141,6 +145,7 @@ class SavedPacketDetail(unittest.TestCase):
                 wait_for(b"Q, Esc, or Enter closes this view.")
                 os.write(master, b"q")
             rc = child.wait(timeout=6)
+            self.assertEqual(termios.tcgetattr(slave), original_mode)
             while select.select([master], [], [], 0)[0]:
                 received = read_chunk()
                 if not received:
@@ -196,12 +201,16 @@ class SavedPacketDetail(unittest.TestCase):
         self.assertNotIn(b"0024  ", output)
 
     @unittest.skipUnless(sys.platform.startswith("linux"), "requires a POSIX PTY")
-    def test_without_temporary_screen_no_saved_file_is_opened(self):
-        result, output = self.interactive_raw("not-opened.pcap", b"y", expect_raw=False, term="dumb")
-        self.assertEqual(result, 2)
-        self.assertIn(b"cannot provide a temporary raw byte screen", output)
-        self.assertNotIn(b"Cannot open", output)
-        self.assertNotIn(b"Raw bytes |", output)
+    def test_without_temporary_screen_no_saved_file_is_opened_even_after_yes(self):
+        for term in (None, "", "dumb", "vt100", "linux", "xterm-unknown"):
+            with self.subTest(term=term):
+                result, output = self.interactive_raw("not-opened.pcap", b"y", expect_raw=False, term=term)
+                self.assertEqual(result, 2)
+                self.assertIn(b"Press Y to show", output)
+                self.assertIn(b"cannot provide a temporary raw byte screen", output)
+                self.assertNotIn(b"Cannot open", output)
+                self.assertNotIn(b"Raw bytes |", output)
+                self.assertNotIn(b"\x1b[?1049h", output)
 
 
 if __name__ == "__main__":

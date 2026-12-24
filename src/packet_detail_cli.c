@@ -4,6 +4,7 @@
 #include "terminal.h"
 #include <inttypes.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 typedef struct {
@@ -56,6 +57,19 @@ static bool parse_options(DetailOptions *options, int argc, char *argv[])
         }
     }
     return options->path != NULL && options->path[0] != '\0';
+}
+
+/* TERM labels outside this narrow list are not a promise of alternate-screen behavior. */
+static bool raw_screen_type_known(void)
+{
+#if defined(_WIN32)
+    /* terminal_screen_start still requires successful Windows VT-mode activation. */
+    return true;
+#else
+    const char *term = getenv("TERM");
+    return term != NULL &&
+        (strcmp(term, "xterm") == 0 || strcmp(term, "xterm-256color") == 0);
+#endif
 }
 
 static bool confirm_raw_bytes(Terminal *terminal, uint32_t selected)
@@ -148,7 +162,7 @@ int packet_detail_command(int argc, char *argv[])
             return 0;
         }
         display_limit = byte_screen_limit();
-        if (display_limit == 0 || !terminal_screen_start(&terminal)) {
+        if (display_limit == 0 || !raw_screen_type_known() || !terminal_screen_start(&terminal)) {
             terminal_stop(&terminal);
             (void)fputs("Wiretap: the terminal cannot provide a temporary raw byte screen.\n", stderr);
             return 2;
