@@ -228,12 +228,43 @@ static void decode_tcp(PacketDetail *detail, const uint8_t *data, size_t offset,
     }
 }
 
+#define ICMP_BASE \
+    NUMBER(0, 1, "Type", "Identifies the kind of control message."), \
+    NUMBER(1, 1, "Code", "Further describes the message type."), \
+    HEX(2, 2, "Checksum", "Integrity value for this control message; not verified here.")
+
+static const FieldSpec icmp_fields[] = { ICMP_BASE };
+static const FieldSpec echo_fields[] = {
+    ICMP_BASE,
+    NUMBER(4, 2, "Echo identifier", "Can match an echo reply to the request that sent it."),
+    NUMBER(6, 2, "Echo sequence", "Helps distinguish successive echo requests."),
+};
+#undef ICMP_BASE
+
+static void decode_icmp(PacketDetail *detail, const uint8_t *data, size_t offset,
+                        size_t visible_end, size_t declared_end, unsigned family, bool fragmented)
+{
+    const char *name = family == 6u ? "ICMPv6" : "ICMP";
+    bool echo = false;
+    if (visible_end - offset >= 2 && data[offset + 1] == 0) {
+        uint8_t type = data[offset];
+        echo = family == 6u ? type == 128u || type == 129u : type == 0u || type == 8u;
+    }
+    add_fields(detail, data, visible_end, name, offset,
+               echo ? echo_fields : icmp_fields,
+               echo ? ARRAY_LENGTH(echo_fields) : ARRAY_LENGTH(icmp_fields));
+    (void)transport_minimum(detail, offset, visible_end, declared_end, echo ? 8u : 4u,
+                            fragmented, "ICMP header cannot fit in the declared IP payload",
+                            echo ? "Truncated ICMP echo fields" : "Truncated ICMP header");
+}
+
 static void decode_transport(PacketDetail *detail, const uint8_t *data, size_t offset,
                              size_t visible_end, size_t declared_end, uint32_t protocol,
                              unsigned family, bool fragmented)
 {
-    (void)family;
-    if (protocol == 17u) {
+    if ((family == 4u && protocol == 1u) || (family == 6u && protocol == 58u)) {
+        decode_icmp(detail, data, offset, visible_end, declared_end, family, fragmented);
+    } else if (protocol == 17u) {
         decode_udp(detail, data, offset, visible_end, declared_end, fragmented);
     } else if (protocol == 6u) {
         decode_tcp(detail, data, offset, visible_end, declared_end, fragmented);

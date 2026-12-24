@@ -242,8 +242,30 @@ static void test_tcp(void)
     EXPECT(d.note_count == 1 && strstr(d.notes[0].message, "Malformed TCP") != NULL);
 }
 
+static void test_icmp(void)
+{
+    uint8_t packet[48] = {0x60};
+    PacketDetail d;
+    packet[5] = 8;
+    packet[6] = 58;
+    packet[40] = 128;
+    packet[44] = 0x12;
+    packet[45] = 0x34;
+    packet[47] = 1;
+    d = packet_detail_decode(packet, sizeof packet, sizeof packet, 229);
+    EXPECT(d.layer_count == 2 && strcmp(d.layers[1].name, "ICMPv6") == 0);
+    EXPECT(d.layers[1].field_count == 5 && strcmp(d.fields[d.field_count - 2].value, "4660") == 0);
+    d = packet_detail_decode(packet, 45, sizeof packet, 229);
+    EXPECT(!d.fields[d.field_count - 2].complete && d.fields[d.field_count - 2].range.length == 1);
+    EXPECT(strstr(d.notes[d.note_count - 1].message, "echo fields") != NULL);
+    packet[40] = 1;
+    d = packet_detail_decode(packet, sizeof packet, sizeof packet, 229);
+    EXPECT(d.layers[1].field_count == 3);
+}
+
 int main(void)
 {
+    test_icmp();
     test_tcp();
     test_udp();
     test_raw_formats();
