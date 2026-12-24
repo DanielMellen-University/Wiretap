@@ -140,8 +140,37 @@ static void test_ipv6(void)
     EXPECT(strstr(d.notes[0].message, "declared payload length") != NULL);
 }
 
+static void test_ipv6_extensions(void)
+{
+    uint8_t frame[130] = {0};
+    PacketDetail d;
+    frame[12] = 0x86;
+    frame[13] = 0xdd;
+    frame[14] = 0x60;
+    frame[19] = 8;
+    frame[20] = 0;
+    frame[54] = 59;
+    d = packet_detail_decode(frame, 62, 62, 1);
+    EXPECT(d.layer_count == 3 && strcmp(d.layers[2].name, "IPv6 Hop-by-Hop Options") == 0);
+    EXPECT(d.fields[d.field_count - 1].range.offset == 56);
+    EXPECT(d.fields[d.field_count - 1].range.length == 6);
+    d = packet_detail_decode(frame, 57, 62, 1);
+    EXPECT(d.notes[d.note_count - 1].offset == 57);
+    EXPECT(strstr(d.notes[d.note_count - 1].message, "Truncated IPv6 extension") != NULL);
+    frame[55] = 1;
+    d = packet_detail_decode(frame, 70, 70, 1);
+    EXPECT(d.note_count == 1 && strstr(d.notes[0].message, "exceeds") != NULL);
+    frame[55] = 0;
+    frame[54] = 0;
+    frame[19] = 72;
+    d = packet_detail_decode(frame, sizeof frame, sizeof frame, 1);
+    EXPECT(d.layer_count == 10 && d.note_count == 1);
+    EXPECT(strstr(d.notes[0].message, "eight") != NULL);
+}
+
 int main(void)
 {
+    test_ipv6_extensions();
     test_ipv6();
     test_ipv4_fragments();
     test_ipv4_lengths();

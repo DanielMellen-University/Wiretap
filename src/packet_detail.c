@@ -213,6 +213,61 @@ static const FieldSpec ipv6_fields[] = {
     {24, 16, "Destination address", "The IPv6 address listed as the recipient.", FIELD_IPV6, 0, 0, 0},
 };
 
+static const FieldSpec extension_fields[] = {
+    NUMBER(0, 1, "Next header", "Identifies what follows this extension."),
+    NUMBER(1, 1, "Header length units", "Extra header length in eight-byte units after the initial eight bytes."),
+};
+
+static const char *extension_name(uint32_t protocol)
+{
+    switch (protocol) {
+    case 0: return "IPv6 Hop-by-Hop Options";
+    case 43: return "IPv6 Routing";
+    case 60: return "IPv6 Destination Options";
+    default: return NULL;
+    }
+}
+
+/* Both limits are absolute and independent: Ethernet padding is outside declared_end. */
+static bool ipv6_extension_chain(PacketDetail *detail, const uint8_t *data, size_t *offset,
+                                 size_t visible_end, size_t declared_end, uint32_t *protocol)
+{
+    unsigned count = 0;
+    const char *name;
+    while ((name = extension_name(*protocol)) != NULL) {
+        size_t at = *offset;
+        size_t width;
+        DetailLayer *layer;
+        if (count++ == 8) {
+            add_note(detail, at, "More than eight IPv6 extensions; further headers are not decoded");
+            return false;
+        }
+        layer = add_fields(detail, data, visible_end, name, at, extension_fields, ARRAY_LENGTH(extension_fields));
+        if (declared_end - at < 8) {
+            add_note(detail, at, "IPv6 extension cannot fit in the declared payload");
+            return false;
+        }
+        if (visible_end - at < 2) {
+            add_note(detail, visible_end, "Truncated IPv6 extension prefix");
+            return false;
+        }
+        width = ((size_t)data[at + 1] + 1u) * 8u;
+        if (width > declared_end - at) {
+            add_note(detail, at + 1, "IPv6 extension length exceeds the declared payload");
+            return false;
+        }
+        add_opaque(detail, layer, at + 2, width - 2, visible_end,
+                   "Extension data", "Extension contents are not interpreted.");
+        if (width > visible_end - at) {
+            add_note(detail, visible_end, "Truncated IPv6 extension data");
+            return false;
+        }
+        *protocol = data[at];
+        *offset += width;
+    }
+    return true;
+}
+
 static void decode_ipv6(PacketDetail *detail, const uint8_t *data, size_t captured, size_t offset)
 {
     uint32_t declared;
@@ -226,8 +281,16 @@ static void decode_ipv6(PacketDetail *detail, const uint8_t *data, size_t captur
         add_note(detail, offset, "Malformed IPv6 version");
         return;
     }
-    if ((size_t)declared > captured - offset - 40) {
-        add_note(detail, captured, "IPv6 packet ends before its declared payload length");
+
+    size_t next = offset + 40;
+    size_t declared_end = next + (size_t)declared;
+    size_t visible_end = captured < declared_end ? captured : declared_end;
+    uint32_t protocol = data[offset + 6];
+    if (visible_end < declared_end) {
+        add_note(detail, visible_end, "IPv6 packet ends before its declared payload length");
+    }
+    if (declared != 0) {
+        (void)ipv6_extension_chain(detail, data, &next, visible_end, declared_end, &protocol);
     }
 }
 
