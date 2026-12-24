@@ -1,4 +1,6 @@
 #include "packet_detail.h"
+#include <inttypes.h>
+#include <stdio.h>
 
 DetailRange packet_detail_range(size_t offset, size_t width, size_t captured)
 {
@@ -10,14 +12,118 @@ DetailRange packet_detail_range(size_t offset, size_t width, size_t captured)
     return range;
 }
 
+
+typedef enum { FIELD_DECIMAL, FIELD_HEX, FIELD_MAC } FieldKind;
+
+typedef struct {
+    size_t offset;
+    size_t width;
+    const char *name;
+    const char *explanation;
+    FieldKind kind;
+    uint32_t mask;
+    unsigned shift;
+    unsigned scale;
+} FieldSpec;
+
+#define NUMBER(at, width, name, why) {at, width, name, why, FIELD_DECIMAL, UINT32_MAX, 0, 1}
+#define HEX(at, width, name, why) {at, width, name, why, FIELD_HEX, UINT32_MAX, 0, 1}
+#define BITS(at, width, name, why, mask, shift, scale) {at, width, name, why, FIELD_DECIMAL, mask, shift, scale}
+#define MAC(at, name, why) {at, 6, name, why, FIELD_MAC, 0, 0, 0}
+#define ARRAY_LENGTH(array) (sizeof (array) / sizeof *(array))
+
+static void add_note(PacketDetail *detail, size_t offset, const char *message)
+{
+    if (detail->note_count < PACKET_DETAIL_MAX_NOTES) {
+        detail->notes[detail->note_count++] = (DetailNote){message, offset};
+    }
+}
+
+static DetailLayer *add_layer(PacketDetail *detail, const char *name, size_t offset)
+{
+    if (detail->layer_count == PACKET_DETAIL_MAX_LAYERS) {
+        return NULL;
+    }
+    DetailLayer *layer = &detail->layers[detail->layer_count++];
+    *layer = (DetailLayer){name, offset, detail->field_count, 0};
+    return layer;
+}
+
+static void format_field(DetailField *field, const uint8_t *data,
+                         size_t limit, const FieldSpec *spec)
+{
+    uint32_t value;
+    if (!field->complete) {
+        (void)snprintf(field->value, sizeof field->value, "not available");
+        return;
+    }
+    if (spec->kind == FIELD_MAC) {
+        const uint8_t *p = data + field->range.offset;
+        (void)snprintf(field->value, sizeof field->value, "%02X:%02X:%02X:%02X:%02X:%02X",
+                       (unsigned)p[0], (unsigned)p[1], (unsigned)p[2],
+                       (unsigned)p[3], (unsigned)p[4], (unsigned)p[5]);
+        return;
+    }
+    if (!packet_detail_read_uint(data, limit, field->range.offset, spec->width, &value)) {
+        field->complete = false;
+        (void)snprintf(field->value, sizeof field->value, "not available");
+        return;
+    }
+    value = ((value & spec->mask) >> spec->shift) * spec->scale;
+    if (spec->kind == FIELD_HEX) {
+        (void)snprintf(field->value, sizeof field->value, "0x%0*" PRIX32,
+                       (int)(spec->width * 2u), value);
+    } else {
+        (void)snprintf(field->value, sizeof field->value, "%" PRIu32, value);
+    }
+}
+
+static void add_fields(PacketDetail *detail, const uint8_t *data, size_t limit,
+                       const char *name, size_t offset, const FieldSpec *specs, size_t count)
+{
+    DetailLayer *layer = add_layer(detail, name, offset);
+    if (layer == NULL) {
+        return;
+    }
+    for (size_t index = 0; index < count && detail->field_count < PACKET_DETAIL_MAX_FIELDS; ++index) {
+        const FieldSpec *spec = &specs[index];
+        DetailField *field = &detail->fields[detail->field_count++];
+        size_t start = spec->offset > SIZE_MAX - offset ? SIZE_MAX : offset + spec->offset;
+        field->name = spec->name;
+        field->explanation = spec->explanation;
+        field->range = packet_detail_range(start, spec->width, limit);
+        field->complete = field->range.length == spec->width && data != NULL;
+        format_field(field, data, limit, spec);
+        ++layer->field_count;
+    }
+}
+
+static const FieldSpec ethernet_fields[] = {
+    MAC(0, "Destination MAC", "The hardware address the frame was sent to on this link."),
+    MAC(6, "Source MAC", "The hardware address that sent the frame on this link."),
+    HEX(12, 2, "EtherType", "Identifies the format of the next header or the VLAN tag."),
+};
+
+static void decode_ethernet(PacketDetail *detail, const uint8_t *data, size_t captured)
+{
+    add_fields(detail, data, captured, "Ethernet", 0, ethernet_fields, ARRAY_LENGTH(ethernet_fields));
+    if (captured < 14) {
+        add_note(detail, captured, "Truncated Ethernet header");
+    }
+}
+
 PacketDetail packet_detail_decode(const uint8_t *data, size_t captured,
                                   size_t original, uint32_t linktype)
 {
     PacketDetail detail = {0};
-    (void)data;
     detail.captured = captured;
     detail.original = original;
     detail.linktype = linktype;
+    if (data == NULL && captured != 0) {
+        add_note(&detail, 0, "Packet bytes are unavailable");
+    } else if ((linktype & 0xffffu) == 1u) {
+        decode_ethernet(&detail, data, captured);
+    }
     return detail;
 }
 

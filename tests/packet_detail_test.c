@@ -39,9 +39,25 @@ static void test_wire_values(void)
 }
 
 
+
+static void test_ethernet(void)
+{
+    const uint8_t frame[] = {2, 0, 0, 0, 0, 2, 2, 0, 0, 0, 0, 1, 0x08, 0};
+    PacketDetail d = packet_detail_decode(frame, sizeof frame, sizeof frame, 1);
+    EXPECT(d.layer_count == 1 && d.field_count == 3);
+    EXPECT(strcmp(d.layers[0].name, "Ethernet") == 0);
+    EXPECT(strcmp(d.fields[0].value, "02:00:00:00:00:02") == 0);
+    EXPECT(strcmp(d.fields[2].value, "0x0800") == 0);
+    EXPECT(d.fields[2].range.offset == 12 && d.fields[2].range.length == 2);
+    d = packet_detail_decode(frame, 13, sizeof frame, 1);
+    EXPECT(!d.fields[2].complete && d.fields[2].range.length == 1);
+    EXPECT(d.note_count == 1 && d.notes[0].offset == 13);
+}
+
 int main(void)
 {
     test_ranges();
     test_wire_values();
+    test_ethernet();
     return failures != 0;
 }
