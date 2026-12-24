@@ -234,6 +234,14 @@ class SavedPacketDetail(unittest.TestCase):
             for descriptor in (source, source_device, sink, sink_device):
                 os.close(descriptor)
 
+    @unittest.skipUnless(sys.platform.startswith("linux"), "requires a POSIX PTY")
+    def test_recognized_color_terminal_can_show_the_synthetic_prefix(self):
+        fixture = self.fixture(pcap_header() + record(ethernet(b"fixture", b"\x88\xb5")))
+        result, output = self.interactive_raw(fixture, b"y", term="xterm-256color")
+        self.assertEqual(result, 0)
+        self.assertIn(b"Raw bytes |", output)
+        self.assertIn(b"[88][B5]", output)
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

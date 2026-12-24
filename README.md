@@ -98,8 +98,14 @@ separately from protocol-length issues. A file that ends inside a PCAP
 record is an error, not a valid shortened packet.
 
 Raw data is hidden by default. `--show-bytes` requires both terminal input
-and output and a fresh **Y** before any saved file is read. It opens a
-temporary screen with a bounded hex/ASCII prefix; brackets identify the
+and output and a fresh **Y** before any saved file is read. On POSIX it
+requires matching terminal endpoints and `TERM=xterm` or
+`TERM=xterm-256color`; Linux also requires a pseudoterminal, not a direct
+virtual console. On Windows, enabling virtual-terminal screen updates
+must succeed. Unsupported or unknown terminals refuse the raw mode
+before opening the file.
+
+The temporary screen has a bounded hex/ASCII prefix. Brackets identify the
 selected field bytes in hex. Nonprintable ASCII, control bytes, and bytes
 above ASCII are printed as dots in the ASCII column. **Q**, **Esc** or
 **Enter** closes the raw screen; it also closes automatically. Raw data can
