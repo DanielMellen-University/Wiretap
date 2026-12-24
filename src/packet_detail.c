@@ -194,6 +194,40 @@ static void decode_udp(PacketDetail *detail, const uint8_t *data, size_t offset,
     }
 }
 
+static const FieldSpec tcp_fields[] = {
+    NUMBER(0, 2, "Source port", "Identifies the sender's TCP service or socket."),
+    NUMBER(2, 2, "Destination port", "Identifies the receiving TCP service or socket."),
+    NUMBER(4, 4, "Sequence number", "Position of the first byte carried by this TCP segment."),
+    NUMBER(8, 4, "Acknowledgment number", "With ACK set, the next sequence number expected."),
+    BITS(12, 1, "Header length", "Number of TCP header bytes, including options.", 0xf0u, 4, 4),
+    HEX(13, 1, "Flags", "Connection controls such as SYN, ACK, FIN and RST."),
+    NUMBER(14, 2, "Window", "Advertised number of bytes the sender is willing to receive."),
+    HEX(16, 2, "Checksum", "Integrity value for TCP; not verified here."),
+    NUMBER(18, 2, "Urgent pointer", "With URG set, points to urgent data in the byte stream."),
+};
+
+static void decode_tcp(PacketDetail *detail, const uint8_t *data, size_t offset,
+                       size_t visible_end, size_t declared_end, bool fragmented)
+{
+    size_t header_length;
+    DetailLayer *layer = add_fields(detail, data, visible_end, "TCP", offset,
+                                   tcp_fields, ARRAY_LENGTH(tcp_fields));
+    if (!transport_minimum(detail, offset, visible_end, declared_end, 20, fragmented,
+                           "TCP header cannot fit in the declared IP payload", "Truncated TCP fixed header")) {
+        return;
+    }
+    header_length = (size_t)(data[offset + 12] >> 4) * 4u;
+    if (header_length < 20 || (!fragmented && header_length > declared_end - offset)) {
+        add_note(detail, offset + 12, "Malformed TCP header length");
+        return;
+    }
+    add_opaque(detail, layer, offset + 20, header_length - 20, visible_end,
+               "TCP options", "Optional TCP header bytes; individual options are not decoded.");
+    if (header_length > visible_end - offset) {
+        add_note(detail, visible_end, "Truncated TCP options");
+    }
+}
+
 static void decode_transport(PacketDetail *detail, const uint8_t *data, size_t offset,
                              size_t visible_end, size_t declared_end, uint32_t protocol,
                              unsigned family, bool fragmented)
@@ -201,6 +235,8 @@ static void decode_transport(PacketDetail *detail, const uint8_t *data, size_t o
     (void)family;
     if (protocol == 17u) {
         decode_udp(detail, data, offset, visible_end, declared_end, fragmented);
+    } else if (protocol == 6u) {
+        decode_tcp(detail, data, offset, visible_end, declared_end, fragmented);
     }
 }
 

@@ -224,8 +224,27 @@ static void test_udp(void)
     EXPECT(strstr(d.notes[0].message, "Malformed UDP") != NULL);
 }
 
+static void test_tcp(void)
+{
+    uint8_t packet[44] = {0x45, 0, 0, 44, 0, 0, 0, 0, 64, 6,
+                          0, 0, 192, 0, 2, 1, 198, 51, 100, 2,
+                          0x04, 0xd2, 0, 80, 0, 0, 0, 5, 0, 0, 0, 3,
+                          0x60, 0x12, 0x10, 0, 0, 0, 0, 0, 1, 2, 3, 4};
+    PacketDetail d = packet_detail_decode(packet, sizeof packet, sizeof packet, 228);
+    EXPECT(d.layer_count == 2 && strcmp(d.layers[1].name, "TCP") == 0);
+    EXPECT(strcmp(d.fields[d.layers[1].first_field + 5].value, "0x12") == 0);
+    EXPECT(d.fields[d.field_count - 1].range.offset == 40 && d.fields[d.field_count - 1].range.length == 4);
+    d = packet_detail_decode(packet, 41, sizeof packet, 228);
+    EXPECT(d.note_count == 2 && d.notes[1].offset == 41);
+    EXPECT(d.fields[d.field_count - 1].range.length == 1 && !d.fields[d.field_count - 1].complete);
+    packet[32] = 0x40;
+    d = packet_detail_decode(packet, sizeof packet, sizeof packet, 228);
+    EXPECT(d.note_count == 1 && strstr(d.notes[0].message, "Malformed TCP") != NULL);
+}
+
 int main(void)
 {
+    test_tcp();
     test_udp();
     test_raw_formats();
     test_ipv6_fragments();
