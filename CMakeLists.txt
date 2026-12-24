@@ -6,7 +6,7 @@ if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
     set(wiretap_linux_framing src/linux_framing.c)
 endif()
 
-set(wiretap_packet_detail_sources src/packet_detail.c)
+set(wiretap_packet_detail_sources src/packet_detail.c src/packet_detail_render.c)
 set(wiretap_ui_sources ${wiretap_packet_detail_sources} src/main.c src/capture.c src/packet.c src/summary.c src/frame_list.c
     src/live.c src/interfaces.c ${wiretap_linux_framing} src/view.c src/app_summary.c src/app_tls.c src/terminal.c src/picker.c
     src/filter.c src/filter_edit.c src/live_rows.c src/conversation.c src/conversation_file.c src/conversation_render.c src/conversation_view.c src/conversation_text.c src/bandwidth.c src/bandwidth_view.c src/bandwidth_scope.c src/bandwidth_file.c src/bandwidth_labels.c)

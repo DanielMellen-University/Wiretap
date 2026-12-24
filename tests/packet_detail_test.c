@@ -1,4 +1,5 @@
 #include "packet_detail.h"
+#include "packet_detail_render.h"
 #include <stdio.h>
 #include <string.h>
 
@@ -279,8 +280,35 @@ static void test_arp(void)
     EXPECT(d.layers[1].field_count == 5 && strstr(d.notes[0].message, "Only ARP") != NULL);
 }
 
+static void test_render_snapshot(void)
+{
+    static const char expected[] =
+        "Packet 7 | captured 13 / original 16 bytes | link type 1\n"
+        "Capture cut at byte 13; 3 original bytes were not saved.\n"
+        "Ethernet (byte 0)\n"
+        "   01 Destination MAC: 02:00:00:00:00:02 | The hardware address the frame was sent to on this link. | bytes [0,6)\n"
+        "   02 Source MAC: 02:00:00:00:00:01 | The hardware address that sent the frame on this link. | bytes [6,12)\n"
+        "  *03 EtherType: not available | Identifies the format of the next header or the VLAN tag. | bytes [12,13)\n"
+        "Note at byte 13: Truncated Ethernet header.\n";
+    const uint8_t frame[] = {2,0,0,0,0,2, 2,0,0,0,0,1, 8};
+    PacketDetail d = packet_detail_decode(frame, sizeof frame, 16, 1);
+    FILE *out = tmpfile();
+    char actual[1200];
+    EXPECT(out != NULL);
+    if (out == NULL) {
+        return;
+    }
+    packet_detail_render(out, 7, &d, 3);
+    rewind(out);
+    size_t length = fread(actual, 1, sizeof actual - 1, out);
+    actual[length] = '\0';
+    EXPECT(strcmp(actual, expected) == 0);
+    (void)fclose(out);
+}
+
 int main(void)
 {
+    test_render_snapshot();
     test_arp();
     test_icmp();
     test_tcp();
