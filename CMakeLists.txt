@@ -6,7 +6,8 @@ if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
     set(wiretap_linux_framing src/linux_framing.c)
 endif()
 
-set(wiretap_ui_sources src/main.c src/capture.c src/packet.c src/summary.c src/frame_list.c
+set(wiretap_packet_detail_sources src/packet_detail.c src/packet_detail_render.c src/packet_detail_hex.c src/packet_detail_file.c)
+set(wiretap_ui_sources ${wiretap_packet_detail_sources} src/packet_detail_cli.c src/main.c src/capture.c src/packet.c src/summary.c src/frame_list.c
     src/live.c src/interfaces.c ${wiretap_linux_framing} src/view.c src/app_summary.c src/app_tls.c src/terminal.c src/picker.c
     src/filter.c src/filter_edit.c src/live_rows.c src/conversation.c src/conversation_file.c src/conversation_render.c src/conversation_view.c src/conversation_text.c src/bandwidth.c src/bandwidth_view.c src/bandwidth_scope.c src/bandwidth_file.c src/bandwidth_labels.c)
 add_executable(wiretap ${wiretap_ui_sources} src/live_linux.c src/live_windows.c)
@@ -27,6 +28,12 @@ endif()
 include(CTest)
 if(BUILD_TESTING)
     find_package(Python3 REQUIRED COMPONENTS Interpreter)
+    add_executable(wiretap-packet-detail-test tests/packet_detail_test.c ${wiretap_packet_detail_sources} src/capture.c)
+    target_include_directories(wiretap-packet-detail-test PRIVATE src)
+    wiretap_strict(wiretap-packet-detail-test)
+    add_test(NAME wiretap-packet-detail COMMAND wiretap-packet-detail-test)
+    add_test(NAME wiretap-packet-detail-cli COMMAND "${Python3_EXECUTABLE}"
+        "${CMAKE_CURRENT_SOURCE_DIR}/tests/packet_detail_cli.py" "$<TARGET_FILE:wiretap>")
     add_executable(wiretap-bandwidth-test tests/bandwidth_test.c src/bandwidth.c src/conversation.c)
     target_include_directories(wiretap-bandwidth-test PRIVATE src)
     wiretap_strict(wiretap-bandwidth-test)
