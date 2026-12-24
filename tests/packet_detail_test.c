@@ -1,5 +1,6 @@
 #include "packet_detail.h"
 #include "packet_detail_render.h"
+#include "packet_detail_hex.h"
 #include <stdio.h>
 #include <string.h>
 
@@ -306,8 +307,32 @@ static void test_render_snapshot(void)
     (void)fclose(out);
 }
 
+static void test_safe_hex(void)
+{
+    uint8_t input[PACKET_DETAIL_HEX_LIMIT + 2] = {0x41,0x1b,0x80,0x7f,0x0a,0x7e};
+    char actual[2200];
+    FILE *out = tmpfile();
+    EXPECT(out != NULL);
+    if (out == NULL) {
+        return;
+    }
+    input[PACKET_DETAIL_HEX_LIMIT] = 0xab;
+    input[PACKET_DETAIL_HEX_LIMIT + 1] = 0xcd;
+    packet_detail_hex(out, input, sizeof input, sizeof input);
+    rewind(out);
+    size_t length = fread(actual, 1, sizeof actual - 1, out);
+    actual[length] = '\0';
+    EXPECT(strstr(actual, "showing 256 of 258 saved bytes") != NULL);
+    EXPECT(strstr(actual, " 41  1B  80  7F  0A  7E ") != NULL);
+    EXPECT(strstr(actual, "|A....~") != NULL);
+    EXPECT(strchr(actual, 0x1b) == NULL && strchr(actual, 0x7f) == NULL);
+    EXPECT(strstr(actual, " AB ") == NULL && strstr(actual, " CD ") == NULL);
+    (void)fclose(out);
+}
+
 int main(void)
 {
+    test_safe_hex();
     test_render_snapshot();
     test_arp();
     test_icmp();
