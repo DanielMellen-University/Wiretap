@@ -13,6 +13,16 @@ It can also show a short view of traffic on your own local interface, but only a
 
 The recording runs the real program on the synthetic capture from `examples/make_demo.py`. Every address in it is from a documentation range, so nothing in the demo came from a real network.
 
+## What it does
+
+- Reads classic PCAP 2.4 files (both byte orders, microsecond or nanosecond timestamps) with Ethernet or raw IP framing.
+- Previews packets as time, endpoints, protocol, length, and a one-line summary, or prints aggregate counts with `--summary`.
+- Explains saved packets in plain English, including DNS questions, HTTP methods and status codes, and the site name in a TLS ClientHello, while keeping paths, headers, and bodies hidden.
+- Groups a saved capture into conversations you can follow in timestamp order.
+- Ranks hosts and conversations by bytes or packet count for a saved capture, and during a short local capture.
+- Offers a consent-first local view with filters by protocol, address, or port. Capture stops after three seconds or 128 reads.
+- Runs on Linux and Windows from one C11 codebase, built with CMake and checked by CI on both systems.
+
 ## Build
 
 Use a C11 compiler and CMake 3.20 or newer:
