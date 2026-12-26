@@ -1,6 +1,11 @@
 # Wiretap
 
-Wiretap is a small C tool for understanding packet captures without having to learn a full network analyzer. It can read saved files or show a short, explicitly authorized view of your own local traffic.
+[![Wiretap CI](https://github.com/DanielMellen-University/Wiretap/actions/workflows/ci.yml/badge.svg)](https://github.com/DanielMellen-University/Wiretap/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+
+Wiretap is a small C11 terminal tool that explains packet captures in plain English. Point it at a saved classic PCAP file and it shows who talked to whom, which protocol each packet used, and what common packets were trying to do, without the column-by-column detail of a full network analyzer.
+
+It can also show a short view of traffic on your own local interface, but only after you pick the interface and confirm you have permission. Saved files are the main path: they need no administrator access and never touch the network.
 
 ## Build
 
