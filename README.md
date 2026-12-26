@@ -100,6 +100,8 @@ Only the saved view reads these application fields. It never displays HTTP paths
 
 The parsers use bounded message framing for [DNS](https://www.rfc-editor.org/rfc/rfc1035), [HTTP/1](https://www.rfc-editor.org/rfc/rfc9112), and [TLS ClientHello and server names](https://www.rfc-editor.org/rfc/rfc6066).
 
+The saved view is the only mode that reads application fields, and it reads a short allowlist: DNS names, HTTP methods and status codes, and TLS site names. Everything else stays hidden. See [Privacy and limits](docs/privacy-and-limits.md) for the full list.
+
 ## Follow a conversation in a saved capture
 
 Use a classic PCAP file you have permission to inspect. Run `wiretap --follow summaries.pcap`, pick a packet with **Up/Down**, then press **Enter**. The first screen lists TCP, UDP, and echo packets that can be grouped; the conversation page shows both directions in timestamp order. **Esc** goes back and **Q** quits.
