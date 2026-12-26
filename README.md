@@ -134,3 +134,24 @@ This mode is optional. Only monitor a local interface you own or are authorized 
 The [Linux packet socket](https://man7.org/linux/man-pages/man7/packet.7.html) and [Windows IP-level receive mode](https://learn.microsoft.com/en-us/windows/win32/winsock/sio-rcvall) require OS permission. Wiretap does not elevate itself, transmit packets, or request promiscuous reception. It stops after three seconds or 128 reads, retains at most 64 metadata observations, and prints aggregate counts only. It does not save frames or retain payloads. Linux keeps ordinary inbound-to-host and outbound observations; Windows keeps IPv4 packets whose source or destination is the selected local address. If permission is unavailable, the sample file and offline preview do not need it.
 
 CI exercises every summary with synthetic saved frames, including truncated captures, malformed message lengths and a check that the live row renderer stays header-only. Linux fixtures also exercise consent, filtering retained and newly arriving synthetic rows, clearing, pause, and review in a terminal without opening a socket. Unknown and mismatched frame types do not reach the renderer.
+
+## How it is put together
+
+```mermaid
+flowchart LR
+    file[Saved PCAP file] --> capture[capture.c<br/>PCAP reader]
+    iface[Local interface] --> live[live_linux.c / live_windows.c<br/>short authorized capture]
+    capture --> packet[packet.c<br/>Ethernet, VLAN, IP, TCP, UDP, ICMP headers]
+    live --> packet
+    packet --> summary[summary.c and app_summary.c<br/>plain-English sentences]
+    packet --> conv[conversation.c<br/>grouping and follow view]
+    packet --> bw[bandwidth.c<br/>host and conversation totals]
+    summary --> view[view.c, picker.c, terminal.c<br/>terminal screens]
+    conv --> view
+    bw --> view
+    main[main.c<br/>command dispatch] --> capture
+    main --> live
+    main --> view
+```
+
+`main.c` picks a mode and hands off. Saved files and local capture both end up as parsed headers from `packet.c`, so the summaries, conversation grouping, and bandwidth totals work the same way for both. The terminal code only renders what those layers produce. A module-by-module map is in [docs/architecture.md](docs/architecture.md).
