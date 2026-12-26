@@ -57,6 +57,16 @@ The preview shows up to 25 packet rows by default. Use `--limit 100` to show mor
 
 Configure with `-DBUILD_TESTING=OFF` to build just the app without Python.
 
+### Sample output
+
+The synthetic sample prints three packets and then, with `--summary`, their totals:
+
+```text
+1 | 1.000000 s | captured 42 / original 42 bytes | Ethernet 02:00:00:00:00:01 -> 02:00:00:00:00:02 | type 0x0800 | IPv4 192.0.2.1 -> 198.51.100.2 | UDP 41000 -> 4321
+2 | 1.001000 s | captured 54 / original 54 bytes | Ethernet 02:00:00:00:00:01 -> 02:00:00:00:00:02 | type 0x0800 | IPv4 192.0.2.1 -> 198.51.100.2 | TCP 41000 -> 443 [SYN]
+3 | 1.002000 s | captured 42 / original 42 bytes | Ethernet 02:00:00:00:00:01 -> 02:00:00:00:00:02 | type 0x0800 | IPv4 192.0.2.1 -> 198.51.100.2 | ICMP echo request (ping) type 8 code 0
+```
+
 ## Pick an interface and watch local packets
 
 Run `./build/wiretap` in a Linux terminal (`.\build\Release\wiretap.exe` in a Windows terminal). A network interface is the connection your computer uses, such as Wi-Fi, Ethernet, or Loopback (this computer talking to itself).
