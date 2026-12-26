@@ -7,6 +7,12 @@ Wiretap is a small C11 terminal tool that explains packet captures in plain Engl
 
 It can also show a short view of traffic on your own local interface, but only after you pick the interface and confirm you have permission. Saved files are the main path: they need no administrator access and never touch the network.
 
+## Demo
+
+![Wiretap explaining a synthetic capture, then ranking its hosts by bytes](docs/demo.gif)
+
+The recording runs the real program on the synthetic capture from `examples/make_demo.py`. Every address in it is from a documentation range, so nothing in the demo came from a real network.
+
 ## Build
 
 Use a C11 compiler and CMake 3.20 or newer:
