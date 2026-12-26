@@ -1,0 +1,19 @@
+# Command reference
+
+| Command | What it does |
+| --- | --- |
+| `wiretap <file.pcap>` | Preview up to 25 packets from a saved classic PCAP file. |
+| `wiretap --limit N <file.pcap>` | Preview up to N packets. The whole file is still checked for corruption. |
+| `wiretap --summary <file.pcap>` | Print packet and byte totals by protocol, with no addresses. |
+| `wiretap --view-recorded <file.pcap>` | Show saved packets with plain-English summaries. |
+| `wiretap --follow <file.pcap>` | Pick a packet in the terminal and follow its conversation. |
+| `wiretap --follow-record N <file.pcap>` | Follow the conversation containing packet N, without a terminal. |
+| `wiretap --bandwidth [--packets] [--local <IP>] <file.pcap>` | Rank hosts and conversations in a saved capture. |
+| `wiretap` | Open the local interface picker. Selecting an interface does not start capture. |
+| `wiretap --list-interfaces` | Print the numbered interface list as text. |
+| `wiretap --interface <name or number>` | Jump to the consent prompt for one local interface. |
+| `wiretap --pick-interface` | Preview the picker only. This never captures. |
+| `wiretap --capture-summary <interface> --authorized` | Print aggregate counts from a short, explicitly authorized local capture. |
+| `wiretap --help` / `wiretap --version` | Print usage or the version. |
+
+Saved-file modes never open a network interface. Local modes ask for confirmation first and stop after three seconds or 128 reads.

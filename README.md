@@ -1,6 +1,27 @@
 # Wiretap
 
-Wiretap is a small C tool for understanding packet captures without having to learn a full network analyzer. It can read saved files or show a short, explicitly authorized view of your own local traffic.
+[![Wiretap CI](https://github.com/DanielMellen-University/Wiretap/actions/workflows/ci.yml/badge.svg)](https://github.com/DanielMellen-University/Wiretap/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+
+Wiretap is a small C11 terminal tool that explains packet captures in plain English. Point it at a saved classic PCAP file and it shows who talked to whom, which protocol each packet used, and what common packets were trying to do, without the column-by-column detail of a full network analyzer.
+
+It can also show a short view of traffic on your own local interface, but only after you pick the interface and confirm you have permission. Saved files are the main path: they need no administrator access and never touch the network.
+
+## Demo
+
+![Wiretap explaining a synthetic capture, then ranking its hosts by bytes](docs/demo.gif)
+
+The recording runs the real program on the synthetic capture from `examples/make_demo.py`. Every address in it is from a documentation range, so nothing in the demo came from a real network.
+
+## What it does
+
+- Reads classic PCAP 2.4 files (both byte orders, microsecond or nanosecond timestamps) with Ethernet or raw IP framing.
+- Previews packets as time, endpoints, protocol, length, and a one-line summary, or prints aggregate counts with `--summary`.
+- Explains saved packets in plain English, including DNS questions, HTTP methods and status codes, and the site name in a TLS ClientHello, while keeping paths, headers, and bodies hidden.
+- Groups a saved capture into conversations you can follow in timestamp order.
+- Ranks hosts and conversations by bytes or packet count for a saved capture, and during a short local capture.
+- Offers a consent-first local view with filters by protocol, address, or port. Capture stops after three seconds or 128 reads.
+- Runs on Linux and Windows from one C11 codebase, built with CMake and checked by CI on both systems.
 
 ## Build
 
@@ -36,6 +57,16 @@ The preview shows up to 25 packet rows by default. Use `--limit 100` to show mor
 
 Configure with `-DBUILD_TESTING=OFF` to build just the app without Python.
 
+### Sample output
+
+The synthetic sample prints three packets and then, with `--summary`, their totals:
+
+```text
+1 | 1.000000 s | captured 42 / original 42 bytes | Ethernet 02:00:00:00:00:01 -> 02:00:00:00:00:02 | type 0x0800 | IPv4 192.0.2.1 -> 198.51.100.2 | UDP 41000 -> 4321
+2 | 1.001000 s | captured 54 / original 54 bytes | Ethernet 02:00:00:00:00:01 -> 02:00:00:00:00:02 | type 0x0800 | IPv4 192.0.2.1 -> 198.51.100.2 | TCP 41000 -> 443 [SYN]
+3 | 1.002000 s | captured 42 / original 42 bytes | Ethernet 02:00:00:00:00:01 -> 02:00:00:00:00:02 | type 0x0800 | IPv4 192.0.2.1 -> 198.51.100.2 | ICMP echo request (ping) type 8 code 0
+```
+
 ## Pick an interface and watch local packets
 
 Run `./build/wiretap` in a Linux terminal (`.\build\Release\wiretap.exe` in a Windows terminal). A network interface is the connection your computer uses, such as Wi-Fi, Ethernet, or Loopback (this computer talking to itself).
@@ -69,6 +100,8 @@ Only the saved view reads these application fields. It never displays HTTP paths
 
 The parsers use bounded message framing for [DNS](https://www.rfc-editor.org/rfc/rfc1035), [HTTP/1](https://www.rfc-editor.org/rfc/rfc9112), and [TLS ClientHello and server names](https://www.rfc-editor.org/rfc/rfc6066).
 
+The saved view is the only mode that reads application fields, and it reads a short allowlist: DNS names, HTTP methods and status codes, and TLS site names. Everything else stays hidden. See [Privacy and limits](docs/privacy-and-limits.md) for the full list.
+
 ## Follow a conversation in a saved capture
 
 Use a classic PCAP file you have permission to inspect. Run `wiretap --follow summaries.pcap`, pick a packet with **Up/Down**, then press **Enter**. The first screen lists TCP, UDP, and echo packets that can be grouped; the conversation page shows both directions in timestamp order. **Esc** goes back and **Q** quits.
@@ -101,3 +134,32 @@ This mode is optional. Only monitor a local interface you own or are authorized 
 The [Linux packet socket](https://man7.org/linux/man-pages/man7/packet.7.html) and [Windows IP-level receive mode](https://learn.microsoft.com/en-us/windows/win32/winsock/sio-rcvall) require OS permission. Wiretap does not elevate itself, transmit packets, or request promiscuous reception. It stops after three seconds or 128 reads, retains at most 64 metadata observations, and prints aggregate counts only. It does not save frames or retain payloads. Linux keeps ordinary inbound-to-host and outbound observations; Windows keeps IPv4 packets whose source or destination is the selected local address. If permission is unavailable, the sample file and offline preview do not need it.
 
 CI exercises every summary with synthetic saved frames, including truncated captures, malformed message lengths and a check that the live row renderer stays header-only. Linux fixtures also exercise consent, filtering retained and newly arriving synthetic rows, clearing, pause, and review in a terminal without opening a socket. Unknown and mismatched frame types do not reach the renderer.
+
+## How it is put together
+
+```mermaid
+flowchart LR
+    file[Saved PCAP file] --> capture[capture.c<br/>PCAP reader]
+    iface[Local interface] --> live[live_linux.c / live_windows.c<br/>short authorized capture]
+    capture --> packet[packet.c<br/>Ethernet, VLAN, IP, TCP, UDP, ICMP headers]
+    live --> packet
+    packet --> summary[summary.c and app_summary.c<br/>plain-English sentences]
+    packet --> conv[conversation.c<br/>grouping and follow view]
+    packet --> bw[bandwidth.c<br/>host and conversation totals]
+    summary --> view[view.c, picker.c, terminal.c<br/>terminal screens]
+    conv --> view
+    bw --> view
+    main[main.c<br/>command dispatch] --> capture
+    main --> live
+    main --> view
+```
+
+`main.c` picks a mode and hands off. Saved files and local capture both end up as parsed headers from `packet.c`, so the summaries, conversation grouping, and bandwidth totals work the same way for both. The terminal code only renders what those layers produce. A module-by-module map is in [docs/architecture.md](docs/architecture.md).
+
+## Project status
+
+Wiretap is pre-1.0 (the build reports version 0.1.0). The saved-file preview, plain-English summaries, conversation follow, live filter, and bandwidth ranking are in and tested. Packet layer and hex detail, saving captures from the tool, further terminal onboarding polish, and a 1.0 release are still on the [backlog](BACKLOG.md), so this README describes only what the current code does.
+
+## Documentation and license
+
+Guides for each mode live in [docs/](docs/README.md). Wiretap is released under the [MIT License](LICENSE).
