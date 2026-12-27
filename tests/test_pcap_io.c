@@ -282,8 +282,44 @@ static void test_read_errors(void)
 }
 
 /* Writes a fixture for the Python tshark check: argv[2] path, argv[3] link type. */
+static int write_fixture(const char *path, uint32_t linktype)
+{
+    PcapWriter writer;
+    const char *error = pcap_writer_open(&writer, path, PCAP_DEFAULT_SNAPLEN, linktype);
+    if (error != NULL) {
+        fprintf(stderr, "%s\n", error);
+        return 1;
+    }
+    if (linktype == PCAP_LINKTYPE_ETHERNET) {
+        error = pcap_writer_packet(&writer, 1700000000u, 123456u, (uint32_t)sizeof frame_a,
+                                   (uint32_t)sizeof frame_a, frame_a);
+        if (error == NULL) {
+            error = pcap_writer_packet(&writer, 1700000001u, 654321u, (uint32_t)sizeof frame_b,
+                                       (uint32_t)sizeof frame_b, frame_b);
+        }
+    } else {
+        error = pcap_writer_packet(&writer, 1700000000u, 42u, (uint32_t)sizeof frame_b - 14u,
+                                   (uint32_t)sizeof frame_b - 14u, frame_b + 14);
+    }
+    if (error == NULL) {
+        error = pcap_writer_close(&writer, path);
+    } else {
+        writer.failed = true;
+        (void)pcap_writer_close(&writer, path);
+    }
+    if (error != NULL) {
+        fprintf(stderr, "%s\n", error);
+        return 1;
+    }
+    return 0;
+}
+
 int main(int argc, char **argv)
 {
+    if (argc == 4 && strcmp(argv[1], "--write-fixture") == 0) {
+        (void)remove(argv[2]);
+        return write_fixture(argv[2], (uint32_t)strtoul(argv[3], NULL, 10));
+    }
     if (argc == 2) {
         dir = argv[1];
     }
