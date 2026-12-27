@@ -22,7 +22,9 @@ static void usage(FILE *out)
           "Usage: wiretap --bandwidth [--packets] [--local <IP>] [--] <file.pcap>\n"
           "Usage: wiretap --follow <file.pcap>\n"
           "Usage: wiretap --follow-record <packet-number> <file.pcap>\n"
-          "Usage: wiretap --capture-summary <local-interface> --authorized\n", out);
+          "Usage: wiretap --capture-summary <local-interface> --authorized\n"
+          "Usage: wiretap open [--summary | --limit N] [--] <file.pcap>\n"
+          "Usage: wiretap record <interface> --authorized --save <file.pcap>\n", out);
 }
 
 static int local_summary(const char *selector)
@@ -79,6 +81,17 @@ int main(int argc, char *argv[])
     bool limit_set = false;
     bool options = true;
 
+    if (argc >= 2 && strcmp(argv[1], "open") == 0) {
+        if (argc == 2) {
+            fputs("Wiretap: open needs one saved PCAP file.\n", stderr);
+            usage(stderr);
+            return 2;
+        }
+        /* Drop the verb so open accepts the same options as the default preview. */
+        argv[1] = argv[0];
+        ++argv;
+        --argc;
+    }
     if (argc == 1 && terminal_available()) {
         return picker_live(NULL, false);
     }
