@@ -5,8 +5,11 @@
 #include "live_rows.h"
 #include "bandwidth_scope.h"
 #include "bandwidth_view.h"
+#include "pcap_session.h"
 
 #include <inttypes.h>
+#include <stdio.h>
+#include <string.h>
 
 const Interface *picker_choose(Terminal *terminal, const InterfaceList *list)
 {
@@ -84,6 +87,7 @@ typedef struct {
     bool stopped;
     bool dirty;
     bool reviewing;
+    PcapSession session;
 } ActiveView;
 
 static bool live_draw(ActiveView *active)
@@ -99,7 +103,7 @@ static bool live_draw(ActiveView *active)
     fputs("Local view: ", stdout);
     interface_print(stdout, active->selection,
                     (size_t)(active->selection - active->interfaces->entries) + 1);
-    puts("\n/ Filter   B Bandwidth   S Sort   Esc Back/Clear   Space Pause   Q Quit");
+    puts("\n/ Filter   B Bandwidth   S Sort Esc Back/Clear   Space Pause   Q Quit");
     if (active->reviewing) {
         puts("Capture stopped. Review recent headers for up to 15 seconds.");
     } else {
@@ -196,16 +200,32 @@ static void live_print_row(void *context, uint64_t millis, const Packet *packet,
     }
 }
 
+static void live_keep_frame(void *context, const uint8_t *bytes, uint32_t captured,
+                            uint32_t original, uint32_t linktype)
+{
+    ActiveView *active = context;
+    if (!active->paused) {
+        session_add_now(&active->session, bytes, captured, original, linktype);
+    }
+}
+
+/* Runs after the screen is restored, so the path can be typed normally. */
 static int run_live(Terminal *terminal, const InterfaceList *list, const Interface *selection)
 {
     ActiveView active = {0};
-    const LiveHooks hooks = {&active, live_key_input, live_print_row, NULL};
+    const LiveHooks hooks = {&active, live_key_input, live_print_row, live_keep_frame};
     BandwidthLocals locals;
     const char *error;
     active.terminal = terminal;
     active.interfaces = list;
     active.selection = selection;
+    #if defined(_WIN32)
+    session_init(&active.session, 228);
+#else
+    session_init(&active.session, 1);
+#endif
     if (!terminal_screen_start(terminal)) {
+        session_free(&active.session);
         fputs("Wiretap: the live filter needs a terminal that supports screen updates. "
               "Try a regular terminal window or --view-recorded for a saved capture.\n", stderr);
         return 1;
@@ -215,6 +235,7 @@ static int run_live(Terminal *terminal, const InterfaceList *list, const Interfa
     if (!live_draw(&active)) {
         bandwidth_close(&active.bandwidth);
         terminal_screen_stop(terminal);
+        session_free(&active.session);
         return 1;
     }
     error = live_platform_capture_to(selection->selector, NULL, &hooks);
@@ -236,6 +257,7 @@ static int run_live(Terminal *terminal, const InterfaceList *list, const Interfa
     }
     bandwidth_close(&active.bandwidth);
     terminal_screen_stop(terminal);
+    session_free(&active.session);
     if (error != NULL) {
         fprintf(stderr, "Wiretap: %s\n", error);
         return 1;
@@ -259,7 +281,7 @@ static bool confirm_capture(Terminal *terminal, const InterfaceList *list,
     fputs("Selected ", stdout);
     interface_print(stdout, selection, (size_t)(selection - list->entries) + 1);
     puts(".\nOnly observe this local interface if you own it or have permission. "
-         "Packet addresses will be shown in this terminal, not saved.");
+         "Packet addresses will be shown in this terminal. Nothing is written to disk unless you press W and choose a file.");
     puts("Press Y to confirm permission and start, or Q to cancel.");
     if (fflush(stdout) != 0) {
         return false;
