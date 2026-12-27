@@ -1,0 +1,54 @@
+Packet 1 detail
+Captured 70 bytes, wire length 70 bytes, link type 1
+Complete: all bytes on the wire were captured.
+
+Ethernet (bytes 0-13)
+   1 Destination MAC: 00:11:22:33:44:55  [bytes 0-5]
+      Hardware address of the device on this network that should receive the frame.
+   2 Source MAC: 66:77:88:99:aa:bb  [bytes 6-11]
+      Hardware address of the device on this network that sent the frame.
+   3 EtherType: 0x86dd (IPv6)  [bytes 12-13]
+      Identifies the protocol inside the frame, such as IPv4, IPv6, or ARP.
+
+Internet Protocol version 6 (IPv6) (bytes 14-53)
+   4 Version: 6  [byte 14]
+      IP version number, 6 for IPv6.
+   5 Traffic class: 0  [bytes 14-15]
+      Traffic priority and congestion markings.
+   6 Flow label: 0  [bytes 15-17]
+      Marks packets of one flow so routers can treat them alike.
+   7 Payload length: 16 (0x0010) bytes  [bytes 18-19]
+      Size of everything after the 40-byte IPv6 header, in bytes.
+   8 Next header: 58 (ICMPv6)  [byte 20]
+      The type of header that follows, such as TCP, UDP, ICMPv6, or an extension.
+   9 Hop limit: 64 (0x40)  [byte 21]
+      Hop limit that drops by one at each router, so packets cannot loop forever.
+ >10 Source address: 2001:db8:0:0:0:0:0:1  [bytes 22-37]
+      The IPv6 address of the sender.
+  11 Destination address: 2001:db8:0:0:0:0:0:2  [bytes 38-53]
+      The IPv6 address of the intended receiver.
+
+Internet Control Message Protocol v6 (ICMPv6) (bytes 54-61)
+  12 Type: 128 (echo request)  [byte 54]
+      The kind of control message, such as a ping request or an error report.
+  13 Code: 0 (0x00)  [byte 55]
+      A subtype that gives more detail about the message type.
+  14 Checksum: 0 (0x0000)  [bytes 56-57]
+      Error check over the whole control message.
+  15 Identifier: 4660 (0x1234)  [bytes 58-59]
+      Matches replies with the ping request that caused them.
+  16 Sequence number: 1 (0x0001)  [bytes 60-61]
+      Counts ping requests so replies can be paired and timed.
+
+Data (bytes 62-69)
+  17 Ping data: 8 bytes  [bytes 62-69]
+      Optional filler bytes sent with the ping.
+
+Selected field 10: Source address = 2001:db8:0:0:0:0:0:1 (bytes 22-37)
+
+Raw bytes (70 captured):
+0000   00 11 22 33 44 55 66 77  88 99 aa bb 86 dd 60 00  |.."3DUfw......`.|
+0010   00 00 00 10 3a 40[20 01  0d b8 00 00 00 00 00 00  |....:@[ .........|
+0020   00 00 00 00 00 01]20 01  0d b8 00 00 00 00 00 00  |......] .........|
+0030   00 00 00 00 00 02 80 00  00 00 12 34 00 01 61 62  |...........4..ab|
+0040   63 64 65 66 67 68                                 |cdefgh|
