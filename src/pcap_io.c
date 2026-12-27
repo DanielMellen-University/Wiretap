@@ -1,0 +1,101 @@
+#define _POSIX_C_SOURCE 200809L
+#include "pcap_io.h"
+
+#include <errno.h>
+#include <fcntl.h>
+#include <stdlib.h>
+#include <string.h>
+#include <sys/types.h>
+#if defined(_WIN32)
+#include <io.h>
+#include <sys/stat.h>
+#else
+#include <unistd.h>
+#endif
+
+static void put16(uint8_t *out, uint16_t value)
+{
+    out[0] = (uint8_t)(value & 0xffu);
+    out[1] = (uint8_t)(value >> 8);
+}
+
+static void put32(uint8_t *out, uint32_t value)
+{
+    out[0] = (uint8_t)(value & 0xffu);
+    out[1] = (uint8_t)((value >> 8) & 0xffu);
+    out[2] = (uint8_t)((value >> 16) & 0xffu);
+    out[3] = (uint8_t)(value >> 24);
+}
+
+static FILE *create_exclusive(const char *path)
+{
+    int fd;
+#if defined(_WIN32)
+    fd = _open(path, _O_WRONLY | _O_CREAT | _O_EXCL | _O_BINARY, _S_IREAD | _S_IWRITE);
+    if (fd < 0) {
+        return NULL;
+    }
+    return _fdopen(fd, "wb");
+#else
+    fd = open(path, O_WRONLY | O_CREAT | O_EXCL | O_CLOEXEC, 0600);
+    if (fd < 0) {
+        return NULL;
+    }
+    return fdopen(fd, "wb");
+#endif
+}
+
+const char *pcap_writer_open(PcapWriter *writer, const char *path, uint32_t snaplen, uint32_t linktype)
+{
+    uint8_t header[24];
+
+    memset(writer, 0, sizeof *writer);
+    if (snaplen == 0) {
+        return "Cannot write a PCAP file with a zero snapshot length.";
+    }
+    writer->file = create_exclusive(path);
+    if (writer->file == NULL) {
+        return errno == EEXIST ? "The destination already exists. Choose a new file name." :
+            "Cannot create the destination PCAP file. Check the folder and permissions.";
+    }
+    writer->snaplen = snaplen;
+    writer->linktype = linktype;
+    /* Little-endian classic PCAP: magic 0xa1b2c3d4 stored as d4 c3 b2 a1. */
+    header[0] = 0xd4;
+    header[1] = 0xc3;
+    header[2] = 0xb2;
+    header[3] = 0xa1;
+    put16(header + 4, 2);
+    put16(header + 6, 4);
+    put32(header + 8, 0);
+    put32(header + 12, 0);
+    put32(header + 16, snaplen);
+    put32(header + 20, linktype);
+    if (fwrite(header, 1, sizeof header, writer->file) != sizeof header) {
+        writer->failed = true;
+        (void)pcap_writer_close(writer, path);
+        return "Cannot write the PCAP file header.";
+    }
+    return NULL;
+}
+
+const char *pcap_writer_close(PcapWriter *writer, const char *path)
+{
+    const char *error = NULL;
+
+    if (writer->file != NULL) {
+        if (fflush(writer->file) != 0) {
+            writer->failed = true;
+        }
+        if (fclose(writer->file) != 0) {
+            writer->failed = true;
+        }
+        writer->file = NULL;
+    }
+    if (writer->failed) {
+        (void)remove(path);
+        error = "Writing the PCAP file failed; the incomplete file was removed.";
+    }
+    return error;
+}
+
