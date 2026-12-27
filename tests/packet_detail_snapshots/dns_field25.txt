@@ -1,0 +1,74 @@
+Packet 1 detail
+Captured 71 bytes, wire length 71 bytes, link type 1
+Complete: all bytes on the wire were captured.
+
+Ethernet (bytes 0-13)
+   1 Destination MAC: 00:11:22:33:44:55  [bytes 0-5]
+      Hardware address of the device on this network that should receive the frame.
+   2 Source MAC: 66:77:88:99:aa:bb  [bytes 6-11]
+      Hardware address of the device on this network that sent the frame.
+   3 EtherType: 0x0800 (IPv4)  [bytes 12-13]
+      Identifies the protocol inside the frame, such as IPv4, IPv6, or ARP.
+
+Internet Protocol version 4 (IPv4) (bytes 14-33)
+   4 Version: 4  [byte 14]
+      IP version number, 4 for IPv4.
+   5 Header length: 5 (20 bytes)  [byte 14]
+      Size of the IPv4 header in 32-bit words, at least 5 (20 bytes).
+   6 Differentiated services: 0 (0x00)  [byte 15]
+      Traffic priority and congestion markings.
+   7 Total length: 57 (0x0039) bytes  [bytes 16-17]
+      Size of the IP header plus its payload, in bytes.
+   8 Identification: 7238 (0x1c46)  [bytes 18-19]
+      Identifies fragments that belong to the same original packet.
+   9 Flags and fragment offset: 0x4000 [DF] offset 0  [bytes 20-21]
+      DF means do not fragment, MF means more fragments follow; the offset places this fragment.
+  10 Time to live: 64 (0x40)  [byte 22]
+      Hop limit that drops by one at each router, so packets cannot loop forever.
+  11 Protocol: 17 (UDP)  [byte 23]
+      The protocol carried inside, such as TCP, UDP, or ICMP.
+  12 Header checksum: 45542 (0xb1e6)  [bytes 24-25]
+      Error check over the IPv4 header.
+  13 Source address: 192.168.0.1  [bytes 26-29]
+      The IP address of the sender.
+  14 Destination address: 192.168.0.2  [bytes 30-33]
+      The IP address of the intended receiver.
+
+User Datagram Protocol (UDP) (bytes 34-41)
+  15 Source port: 51000 (0xc738)  [bytes 34-35]
+      The port number of the program that sent this datagram.
+  16 Destination port: 53 (0x0035)  [bytes 36-37]
+      The port number of the program this datagram is meant for.
+  17 Length: 37 (0x0025) bytes  [bytes 38-39]
+      Size of the UDP header plus its data, in bytes.
+  18 Checksum: 0 (0x0000)  [bytes 40-41]
+      Error check over the UDP header, data, and parts of the IP header.
+
+Domain Name System (DNS) (bytes 42-70)
+  19 Transaction ID: 4660 (0x1234)  [bytes 42-43]
+      Matches a DNS response with the query that asked for it.
+  20 Flags: 0x0100 (query, opcode 0, recursion desired)  [bytes 44-45]
+      Says whether this is a query or a response and how it should be handled.
+  21 Questions: 1 (0x0001)  [bytes 46-47]
+      How many names this message asks about.
+  22 Answer records: 0 (0x0000)  [bytes 48-49]
+      How many answers this message carries.
+  23 Authority records: 0 (0x0000)  [bytes 50-51]
+      How many name server records this message carries.
+  24 Additional records: 0 (0x0000)  [bytes 52-53]
+      How many extra records this message carries.
+ >25 Query name: example.com  [bytes 54-66]
+      The domain name being looked up.
+  26 Query type: 1 (A, IPv4 address)  [bytes 67-68]
+      The kind of record requested, such as an IPv4 or IPv6 address.
+  27 Query class: 1 (0x0001)  [bytes 69-70]
+      The address family of the question, almost always 1 for Internet.
+
+Selected field 25: Query name = example.com (bytes 54-66)
+
+Raw bytes (71 captured):
+0000   00 11 22 33 44 55 66 77  88 99 aa bb 08 00 45 00  |.."3DUfw......E.|
+0010   00 39 1c 46 40 00 40 11  b1 e6 c0 a8 00 01 c0 a8  |.9.F@.@.........|
+0020   00 02 c7 38 00 35 00 25  00 00 12 34 01 00 00 01  |...8.5.%...4....|
+0030   00 00 00 00 00 00[07 65  78 61 6d 70 6c 65 03 63  |......[.example.c|
+0040   6f 6d 00]00 01 00 01                              |om.]....|
