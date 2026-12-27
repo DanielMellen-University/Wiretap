@@ -81,6 +81,9 @@ int main(int argc, char *argv[])
     bool limit_set = false;
     bool options = true;
 
+    if (argc >= 2 && strcmp(argv[1], "record") == 0) {
+        return pcap_cli_record(argc - 1, argv + 1);
+    }
     if (argc >= 2 && strcmp(argv[1], "open") == 0) {
         if (argc == 2) {
             fputs("Wiretap: open needs one saved PCAP file.\n", stderr);
