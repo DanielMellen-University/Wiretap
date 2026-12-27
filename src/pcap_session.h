@@ -35,6 +35,7 @@ bool session_add(PcapSession *session, uint32_t seconds, uint32_t microseconds,
                  const uint8_t *data, uint32_t captured, uint32_t original, uint32_t linktype);
 void session_add_now(PcapSession *session, const uint8_t *data, uint32_t captured,
                      uint32_t original, uint32_t linktype);
+const char *session_save(const PcapSession *session, const char *path);
 void session_free(PcapSession *session);
 
 #endif

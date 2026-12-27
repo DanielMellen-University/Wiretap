@@ -1,4 +1,5 @@
 #include "pcap_session.h"
+#include "pcap_io.h"
 
 #include <stdlib.h>
 #include <string.h>
@@ -76,6 +77,42 @@ void session_add_now(PcapSession *session, const uint8_t *data, uint32_t capture
         }
     }
     (void)session_add(session, seconds, microseconds, data, captured, original, linktype);
+}
+
+const char *session_save(const PcapSession *session, const char *path)
+{
+    PcapWriter writer;
+    const char *error;
+    uint32_t snaplen = PCAP_DEFAULT_SNAPLEN;
+
+    if (session->mixed_linktype) {
+        return "This session mixes link-layer types, which one classic PCAP file cannot hold.";
+    }
+    for (size_t index = 0; index < session->count; ++index) {
+        if (session->packets[index].captured > snaplen) {
+            snaplen = session->packets[index].captured;
+        }
+    }
+    error = pcap_writer_open(&writer, path, snaplen, session->linktype);
+    if (error != NULL) {
+        return error;
+    }
+    for (size_t index = 0; index < session->count; ++index) {
+        const SessionPacket *packet = &session->packets[index];
+        error = pcap_writer_packet(&writer, packet->seconds, packet->microseconds,
+                                   packet->captured, packet->original, packet->data);
+        if (error != NULL) {
+            writer.failed = true;
+            break;
+        }
+    }
+    {
+        const char *close_error = pcap_writer_close(&writer, path);
+        if (error == NULL) {
+            error = close_error;
+        }
+    }
+    return error;
 }
 
 void session_free(PcapSession *session)
