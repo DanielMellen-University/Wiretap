@@ -33,6 +33,8 @@ void session_init(PcapSession *session, uint32_t default_linktype);
 /* Copies the frame. Frames seen while paused are not passed here by callers. */
 bool session_add(PcapSession *session, uint32_t seconds, uint32_t microseconds,
                  const uint8_t *data, uint32_t captured, uint32_t original, uint32_t linktype);
+void session_add_now(PcapSession *session, const uint8_t *data, uint32_t captured,
+                     uint32_t original, uint32_t linktype);
 void session_free(PcapSession *session);
 
 #endif

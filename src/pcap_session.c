@@ -2,6 +2,7 @@
 
 #include <stdlib.h>
 #include <string.h>
+#include <time.h>
 
 void session_init(PcapSession *session, uint32_t default_linktype)
 {
@@ -58,6 +59,23 @@ bool session_add(PcapSession *session, uint32_t seconds, uint32_t microseconds,
     session->bytes += captured;
     ++session->count;
     return true;
+}
+
+void session_add_now(PcapSession *session, const uint8_t *data, uint32_t captured,
+                     uint32_t original, uint32_t linktype)
+{
+    struct timespec now = {0, 0};
+    uint32_t seconds = 0;
+    uint32_t microseconds = 0;
+
+    if (timespec_get(&now, TIME_UTC) == TIME_UTC) {
+        seconds = (uint32_t)now.tv_sec;
+        microseconds = (uint32_t)(now.tv_nsec / 1000);
+        if (microseconds >= 1000000u) {
+            microseconds = 999999u;
+        }
+    }
+    (void)session_add(session, seconds, microseconds, data, captured, original, linktype);
 }
 
 void session_free(PcapSession *session)
