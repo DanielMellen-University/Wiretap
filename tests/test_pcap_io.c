@@ -141,6 +141,38 @@ static void test_round_trip(uint32_t linktype)
     (void)remove(path);
 }
 
+static void test_writer_rejects_bad_records(void)
+{
+    char path[512];
+    PcapWriter writer;
+
+    path_for(path, sizeof path, "pcap-io-bad.pcap");
+    (void)remove(path);
+    CHECK(pcap_writer_open(&writer, path, 0, PCAP_LINKTYPE_ETHERNET) != NULL);
+    CHECK(pcap_writer_open(&writer, path, 64, PCAP_LINKTYPE_ETHERNET) == NULL);
+    CHECK(pcap_writer_packet(&writer, 1, 1000000u, 4, 4, frame_a) != NULL);
+    CHECK(pcap_writer_packet(&writer, 1, 0, 10, 4, frame_a) != NULL);
+    CHECK(pcap_writer_packet(&writer, 1, 0, 65, 65, frame_a) != NULL);
+    CHECK(pcap_writer_close(&writer, path) == NULL);
+    (void)remove(path);
+}
+
+static void test_no_clobber(void)
+{
+    char path[512];
+    PcapWriter writer;
+    PcapWriter second;
+    const char *error;
+
+    path_for(path, sizeof path, "pcap-io-exists.pcap");
+    (void)remove(path);
+    CHECK(pcap_writer_open(&writer, path, PCAP_DEFAULT_SNAPLEN, PCAP_LINKTYPE_ETHERNET) == NULL);
+    CHECK(pcap_writer_close(&writer, path) == NULL);
+    error = pcap_writer_open(&second, path, PCAP_DEFAULT_SNAPLEN, PCAP_LINKTYPE_ETHERNET);
+    CHECK(error != NULL);
+    (void)remove(path);
+}
+
 /* Writes a fixture for the Python tshark check: argv[2] path, argv[3] link type. */
 int main(int argc, char **argv)
 {
@@ -152,6 +184,8 @@ int main(int argc, char **argv)
     test_round_trip(PCAP_LINKTYPE_ETHERNET);
     test_round_trip(PCAP_LINKTYPE_IPV4);
     test_round_trip(PCAP_LINKTYPE_RAW);
+    test_writer_rejects_bad_records();
+    test_no_clobber();
     if (failures != 0) {
         fprintf(stderr, "%d pcap I/O checks failed\n", failures);
         return 1;
