@@ -113,6 +113,22 @@ class PcapFormat(unittest.TestCase):
         records = self.check_file(path, 228, RAW_IPV4)
         self.assertEqual([(r[0], r[1]) for r in records], [(1700000000, 42)])
 
+    def test_wiretap_open_reads_written_files(self):
+        for name, linktype, frames in (("ethernet.pcap", 1, ETHERNET_FRAMES), ("ipv4.pcap", 228, RAW_IPV4)):
+            path = self.fixture(name, linktype)
+            result = subprocess.run([WIRETAP, "open", path], capture_output=True, text=True)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertIn(f"link type {linktype}", result.stdout)
+            self.assertIn(f"Packets read: {len(frames)}", result.stdout)
+
+    def test_record_requires_authorization_and_destination(self):
+        target = os.path.join(self.folder, "session.pcap")
+        for args in (["record"], ["record", "lo", "--save", target], ["record", "lo", "--authorized"]):
+            result = subprocess.run([WIRETAP] + args, capture_output=True, text=True)
+            self.assertEqual(result.returncode, 2, result.stderr)
+            self.assertFalse(os.path.exists(target))
+
+
 if __name__ == "__main__":
     print("tshark:", TSHARK if TSHARK else "not installed, using byte-level checks")
     unittest.main()
