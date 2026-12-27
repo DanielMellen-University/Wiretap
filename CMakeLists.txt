@@ -120,4 +120,11 @@ if(BUILD_TESTING)
             target_sources(${wiretap_ui_target} PRIVATE ${wiretap_packet_detail_sources})
         endif()
     endforeach()
+    add_executable(wiretap-packet-detail-test tests/test_packet_detail.c src/packet_detail.c
+        src/packet_detail_render.c src/packet_detail_file.c src/packet_detail_view.c src/capture.c src/terminal.c)
+    target_include_directories(wiretap-packet-detail-test PRIVATE src)
+    wiretap_strict(wiretap-packet-detail-test)
+    add_test(NAME wiretap-packet-detail COMMAND wiretap-packet-detail-test)
+    add_test(NAME wiretap-packet-detail-cli COMMAND "${Python3_EXECUTABLE}"
+        "${CMAKE_CURRENT_SOURCE_DIR}/tests/packet_detail_cli.py" "$<TARGET_FILE:wiretap>")
 endif()
