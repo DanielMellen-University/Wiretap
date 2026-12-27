@@ -24,6 +24,8 @@ const char *pcap_writer_open(PcapWriter *writer, const char *path, uint32_t snap
 const char *pcap_writer_packet(PcapWriter *writer, uint32_t seconds, uint32_t microseconds,
                                uint32_t captured, uint32_t original, const uint8_t *data);
 /* Flushes and closes. Removes the new file if any earlier write failed. */
+const char *pcap_writer_packet(PcapWriter *writer, uint32_t seconds, uint32_t microseconds,
+                               uint32_t captured, uint32_t original, const uint8_t *data);
 const char *pcap_writer_close(PcapWriter *writer, const char *path);
 
 

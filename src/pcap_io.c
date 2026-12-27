@@ -79,6 +79,33 @@ const char *pcap_writer_open(PcapWriter *writer, const char *path, uint32_t snap
     return NULL;
 }
 
+const char *pcap_writer_packet(PcapWriter *writer, uint32_t seconds, uint32_t microseconds,
+                               uint32_t captured, uint32_t original, const uint8_t *data)
+{
+    uint8_t header[16];
+
+    if (writer->file == NULL || writer->failed) {
+        return "The PCAP file is not open for writing.";
+    }
+    if (microseconds >= 1000000u) {
+        return "Invalid fractional packet timestamp.";
+    }
+    if (captured > original || captured > writer->snaplen) {
+        return "Invalid packet lengths for the PCAP snapshot length.";
+    }
+    put32(header, seconds);
+    put32(header + 4, microseconds);
+    put32(header + 8, captured);
+    put32(header + 12, original);
+    if (fwrite(header, 1, sizeof header, writer->file) != sizeof header ||
+        (captured != 0 && fwrite(data, 1, captured, writer->file) != captured)) {
+        writer->failed = true;
+        return "Cannot write packet bytes to the PCAP file.";
+    }
+    ++writer->packets;
+    return NULL;
+}
+
 const char *pcap_writer_close(PcapWriter *writer, const char *path)
 {
     const char *error = NULL;
