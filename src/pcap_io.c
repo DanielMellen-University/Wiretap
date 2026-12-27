@@ -1,5 +1,6 @@
 #define _POSIX_C_SOURCE 200809L
 #include "pcap_io.h"
+#include "capture.h"
 
 #include <errno.h>
 #include <fcntl.h>
@@ -126,3 +127,57 @@ const char *pcap_writer_close(PcapWriter *writer, const char *path)
     return error;
 }
 
+const char *pcap_read_file(const char *path, PcapFile *out)
+{
+    Capture capture;
+    Record record;
+    CaptureNext next;
+    const char *error = capture_open(&capture, path);
+
+    memset(out, 0, sizeof *out);
+    if (error != NULL) {
+        return error;
+    }
+    out->snaplen = capture.snaplen;
+    out->linktype = capture.linktype;
+    out->nanoseconds = capture.nanoseconds;
+    while ((next = capture_next(&capture, &record, &error)) == CAPTURE_NEXT_OK) {
+        PcapPacket *grown = realloc(out->packets, (out->count + 1u) * sizeof *grown);
+        PcapPacket *slot;
+        if (grown == NULL) {
+            error = "Not enough memory to load this capture.";
+            break;
+        }
+        out->packets = grown;
+        slot = &out->packets[out->count];
+        memset(slot, 0, sizeof *slot);
+        slot->data = malloc(record.captured != 0 ? record.captured : 1u);
+        if (slot->data == NULL) {
+            error = "Not enough memory to load this capture.";
+            break;
+        }
+        if (record.captured != 0) {
+            memcpy(slot->data, record.data, record.captured);
+        }
+        slot->seconds = record.seconds;
+        slot->microseconds = record.fraction;
+        slot->captured = record.captured;
+        slot->original = record.original;
+        ++out->count;
+    }
+    capture_close(&capture);
+    if (next == CAPTURE_NEXT_ERROR || error != NULL) {
+        pcap_file_free(out);
+        return error != NULL ? error : "Cannot read the capture file.";
+    }
+    return NULL;
+}
+
+void pcap_file_free(PcapFile *file)
+{
+    for (size_t index = 0; index < file->count; ++index) {
+        free(file->packets[index].data);
+    }
+    free(file->packets);
+    memset(file, 0, sizeof *file);
+}
