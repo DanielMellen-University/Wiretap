@@ -199,7 +199,7 @@ static void live_print_row(void *context, uint64_t millis, const Packet *packet,
 static int run_live(Terminal *terminal, const InterfaceList *list, const Interface *selection)
 {
     ActiveView active = {0};
-    const LiveHooks hooks = {&active, live_key_input, live_print_row};
+    const LiveHooks hooks = {&active, live_key_input, live_print_row, NULL};
     BandwidthLocals locals;
     const char *error;
     active.terminal = terminal;
