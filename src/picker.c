@@ -88,6 +88,7 @@ typedef struct {
     bool dirty;
     bool reviewing;
     PcapSession session;
+    bool save_requested;
 } ActiveView;
 
 static bool live_draw(ActiveView *active)
@@ -103,7 +104,10 @@ static bool live_draw(ActiveView *active)
     fputs("Local view: ", stdout);
     interface_print(stdout, active->selection,
                     (size_t)(active->selection - active->interfaces->entries) + 1);
-    puts("\n/ Filter   B Bandwidth   S Sort Esc Back/Clear   Space Pause   Q Quit");
+    puts("\n/ Filter   B Bandwidth   S Sort   W Save   Esc Back/Clear   Space Pause   Q Quit");
+    if (active->save_requested) {
+        puts("Save requested: you will be asked for a .pcap file name when the view closes.");
+    }
     if (active->reviewing) {
         puts("Capture stopped. Review recent headers for up to 15 seconds.");
     } else {
@@ -152,6 +156,9 @@ static bool live_input(ActiveView *active, unsigned timeout)
         changed = true;
     } else if (key == KEY_SORT_ORDER && active->bandwidth_visible) {
         active->bandwidth_order = active->bandwidth_order == BANDWIDTH_BYTES ? BANDWIDTH_PACKETS : BANDWIDTH_BYTES;
+        changed = true;
+    } else if (key == KEY_SAVE && !active->editor.open) {
+        active->save_requested = true;
         changed = true;
     } else {
         if (key == KEY_FILTER && active->bandwidth_visible) {
@@ -210,6 +217,41 @@ static void live_keep_frame(void *context, const uint8_t *bytes, uint32_t captur
 }
 
 /* Runs after the screen is restored, so the path can be typed normally. */
+static void offer_session_save(Terminal *terminal, ActiveView *active)
+{
+    char line[1024];
+    size_t length;
+    const char *error;
+
+    if (!active->save_requested) {
+        return;
+    }
+    terminal_stop(terminal);
+    printf("Save %zu captured packets to a .pcap file. Enter a new file name, or leave blank to skip.\n",
+           active->session.count);
+    if (fflush(stdout) != 0 || fgets(line, sizeof line, stdin) == NULL) {
+        puts("Session not saved.");
+        return;
+    }
+    length = strlen(line);
+    while (length != 0 && (line[length - 1] == '\n' || line[length - 1] == '\r')) {
+        line[--length] = '\0';
+    }
+    if (length == 0) {
+        puts("Session not saved.");
+        return;
+    }
+    error = session_save(&active->session, line);
+    if (error != NULL) {
+        fprintf(stderr, "Wiretap: %s\n", error);
+        return;
+    }
+    printf("Saved %zu packets to %s.\n", active->session.count, line);
+    if (active->session.dropped != 0) {
+        printf("Packets not kept for saving: %zu\n", active->session.dropped);
+    }
+}
+
 static int run_live(Terminal *terminal, const InterfaceList *list, const Interface *selection)
 {
     ActiveView active = {0};
@@ -257,6 +299,7 @@ static int run_live(Terminal *terminal, const InterfaceList *list, const Interfa
     }
     bandwidth_close(&active.bandwidth);
     terminal_screen_stop(terminal);
+    offer_session_save(terminal, &active);
     session_free(&active.session);
     if (error != NULL) {
         fprintf(stderr, "Wiretap: %s\n", error);
