@@ -30,7 +30,7 @@ static int verify_capture_and_list(const char *path)
     FrameList list = {0};
     FrameObservation frame;
     ViewFixture fixture = {0, true};
-    const LiveHooks hooks = {&fixture, NULL, record_row};
+    const LiveHooks hooks = {&fixture, NULL, record_row, NULL};
 
     if (capture_open(&capture, path) != NULL) {
         return 1;

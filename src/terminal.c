@@ -58,6 +58,8 @@ TerminalKey terminal_feed(TerminalKeys *keys, unsigned char byte)
     case 'B': return KEY_BANDWIDTH;
     case 's':
     case 'S': return KEY_SORT_ORDER;
+    case 'w':
+    case 'W': return KEY_SAVE;
     case 'y':
     case 'Y': return KEY_YES;
     case 'n':
