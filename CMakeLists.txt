@@ -114,6 +114,8 @@ if(BUILD_TESTING)
     target_include_directories(wiretap-pcap-io-test PRIVATE src)
     wiretap_strict(wiretap-pcap-io-test)
     add_test(NAME wiretap-pcap-io COMMAND wiretap-pcap-io-test "${CMAKE_CURRENT_BINARY_DIR}")
+    add_test(NAME wiretap-pcap-tshark COMMAND "${Python3_EXECUTABLE}"
+        "${CMAKE_CURRENT_SOURCE_DIR}/tests/pcap_tshark.py" "$<TARGET_FILE:wiretap-pcap-io-test>" "$<TARGET_FILE:wiretap>")
     add_test(NAME wiretap-cli COMMAND "${Python3_EXECUTABLE}"
         "${CMAKE_CURRENT_SOURCE_DIR}/tests/check.py" "$<TARGET_FILE:wiretap>" "$<TARGET_FILE:wiretap-frame-list-test>")
 endif()
