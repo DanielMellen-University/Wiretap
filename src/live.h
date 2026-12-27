@@ -21,6 +21,9 @@ typedef struct {
     bool (*poll)(void *state);
     void (*row)(void *state, uint64_t elapsed_ms, const Packet *packet,
                 uint32_t captured, uint32_t original);
+    /* Optional: receives the raw frame bytes of each delivered packet. */
+    void (*frame)(void *state, const uint8_t *bytes, uint32_t captured,
+                  uint32_t original, uint32_t linktype);
 } LiveHooks;
 
 void live_deliver(FrameList *list, const LiveHooks *hooks, uint64_t elapsed_ms,

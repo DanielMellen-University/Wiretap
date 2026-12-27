@@ -8,7 +8,7 @@ endif()
 
 set(wiretap_ui_sources src/main.c src/capture.c src/packet.c src/summary.c src/frame_list.c
     src/live.c src/interfaces.c ${wiretap_linux_framing} src/view.c src/app_summary.c src/app_tls.c src/terminal.c src/picker.c
-    src/filter.c src/filter_edit.c src/live_rows.c src/conversation.c src/conversation_file.c src/conversation_render.c src/conversation_view.c src/conversation_text.c src/bandwidth.c src/bandwidth_view.c src/bandwidth_scope.c src/bandwidth_file.c src/bandwidth_labels.c)
+    src/filter.c src/filter_edit.c src/live_rows.c src/conversation.c src/conversation_file.c src/conversation_render.c src/conversation_view.c src/conversation_text.c src/bandwidth.c src/bandwidth_view.c src/bandwidth_scope.c src/bandwidth_file.c src/bandwidth_labels.c src/pcap_io.c src/pcap_session.c src/pcap_cli.c)
 add_executable(wiretap ${wiretap_ui_sources} src/live_linux.c src/live_windows.c)
 set(wiretap_packet_detail_sources src/packet_detail.c src/packet_detail_render.c src/packet_detail_file.c
     src/packet_detail_view.c src/packet_detail_cli.c)
@@ -107,12 +107,20 @@ if(BUILD_TESTING)
         wiretap_strict(wiretap-filter-ui-test)
         add_test(NAME wiretap-filter-ui COMMAND "${Python3_EXECUTABLE}"
             "${CMAKE_CURRENT_SOURCE_DIR}/tests/filter_ui.py" "$<TARGET_FILE:wiretap-filter-ui-test>")
+        add_test(NAME wiretap-pcap-ui COMMAND "${Python3_EXECUTABLE}"
+            "${CMAKE_CURRENT_SOURCE_DIR}/tests/pcap_ui.py" "$<TARGET_FILE:wiretap-filter-ui-test>" "$<TARGET_FILE:wiretap>")
     endif()
     add_test(NAME wiretap-bandwidth-cli COMMAND "${Python3_EXECUTABLE}"
         "${CMAKE_CURRENT_SOURCE_DIR}/tests/bandwidth_cli.py" "$<TARGET_FILE:wiretap>")
     add_test(NAME wiretap-conversation-cli COMMAND "${Python3_EXECUTABLE}"
         "${CMAKE_CURRENT_SOURCE_DIR}/tests/conversation_cli.py" "$<TARGET_FILE:wiretap>"
         "$<TARGET_FILE:wiretap-conversation-test>")
+    add_executable(wiretap-pcap-io-test tests/test_pcap_io.c src/pcap_io.c src/pcap_session.c src/capture.c)
+    target_include_directories(wiretap-pcap-io-test PRIVATE src)
+    wiretap_strict(wiretap-pcap-io-test)
+    add_test(NAME wiretap-pcap-io COMMAND wiretap-pcap-io-test "${CMAKE_CURRENT_BINARY_DIR}")
+    add_test(NAME wiretap-pcap-tshark COMMAND "${Python3_EXECUTABLE}"
+        "${CMAKE_CURRENT_SOURCE_DIR}/tests/pcap_tshark.py" "$<TARGET_FILE:wiretap-pcap-io-test>" "$<TARGET_FILE:wiretap>")
     add_test(NAME wiretap-cli COMMAND "${Python3_EXECUTABLE}"
         "${CMAKE_CURRENT_SOURCE_DIR}/tests/check.py" "$<TARGET_FILE:wiretap>" "$<TARGET_FILE:wiretap-frame-list-test>")
     foreach(wiretap_ui_target wiretap-picker-test wiretap-filter-ui-test wiretap-bandwidth-ui-test)

@@ -10,3 +10,16 @@ A few details that matter when a file looks odd:
 - The preview shows 25 rows by default. `--limit` raises that, and `--summary` skips rows entirely and prints protocol totals without addresses.
 
 Only open captures you are authorized to inspect. A preview can contain real addresses, so share the summary or a synthetic sample instead of a raw preview when other people will see it.
+
+## Saving captures
+
+Wiretap writes classic PCAP 2.4 in little-endian byte order with microsecond timestamps: a 24-byte global header (magic `0xa1b2c3d4`, snaplen 65535 unless a frame is larger) and a 16-byte header before each packet with the timestamp, captured length, and original length. Files in this format open in Wireshark and `tshark`.
+
+- In the live view, press **W**, then quit. Wiretap asks for a new file name and saves the packets captured in that session.
+- `wiretap record <interface> --authorized --save <file.pcap>` captures for the same short window without the live screen and saves the session.
+- An existing destination is never replaced. Pick a new name.
+- `wiretap open <file.pcap>` opens a saved file again and shows the same preview as `wiretap <file.pcap>`. Saved files also work with `--view-recorded`, `--follow`, and `--bandwidth`.
+
+On Linux, saved sessions use Ethernet framing (link type 1). On Windows, the raw IPv4 socket gives IP packets (link type 228). PCAPNG files are not read; export them as classic PCAP first.
+
+A saved session contains full packet bytes, including addresses and payloads. Keep saved files private and only capture traffic you are authorized to record.

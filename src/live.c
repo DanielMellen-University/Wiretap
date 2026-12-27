@@ -15,6 +15,9 @@ void live_deliver(FrameList *list, const LiveHooks *hooks, uint64_t elapsed_ms,
     if (hooks != NULL && hooks->row != NULL) {
         hooks->row(hooks->state, elapsed_ms, &packet, captured, original);
     }
+    if (hooks != NULL && hooks->frame != NULL) {
+        hooks->frame(hooks->state, bytes, captured, original, linktype);
+    }
 }
 
 #if defined(__linux__)
