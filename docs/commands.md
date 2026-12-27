@@ -6,6 +6,8 @@
 | `wiretap --limit N <file.pcap>` | Preview up to N packets. The whole file is still checked for corruption. |
 | `wiretap --summary <file.pcap>` | Print packet and byte totals by protocol, with no addresses. |
 | `wiretap --view-recorded <file.pcap>` | Show saved packets with plain-English summaries. |
+| `wiretap --detail N [--field F] <file.pcap>` | Explain the layers and fields of packet N and show its raw bytes. |
+| `wiretap --detail-view [--packet N] [--field F] <file.pcap>` | Browse packet details in the terminal and move the highlighted field. |
 | `wiretap --follow <file.pcap>` | Pick a packet in the terminal and follow its conversation. |
 | `wiretap --follow-record N <file.pcap>` | Follow the conversation containing packet N, without a terminal. |
 | `wiretap --bandwidth [--packets] [--local <IP>] <file.pcap>` | Rank hosts and conversations in a saved capture. |

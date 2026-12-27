@@ -10,6 +10,9 @@ set(wiretap_ui_sources src/main.c src/capture.c src/packet.c src/summary.c src/f
     src/live.c src/interfaces.c ${wiretap_linux_framing} src/view.c src/app_summary.c src/app_tls.c src/terminal.c src/picker.c
     src/filter.c src/filter_edit.c src/live_rows.c src/conversation.c src/conversation_file.c src/conversation_render.c src/conversation_view.c src/conversation_text.c src/bandwidth.c src/bandwidth_view.c src/bandwidth_scope.c src/bandwidth_file.c src/bandwidth_labels.c src/pcap_io.c src/pcap_session.c src/pcap_cli.c)
 add_executable(wiretap ${wiretap_ui_sources} src/live_linux.c src/live_windows.c)
+set(wiretap_packet_detail_sources src/packet_detail.c src/packet_detail_render.c src/packet_detail_file.c
+    src/packet_detail_view.c src/packet_detail_cli.c)
+target_sources(wiretap PRIVATE ${wiretap_packet_detail_sources})
 function(wiretap_strict target)
     set_target_properties(${target} PROPERTIES C_STANDARD 11 C_STANDARD_REQUIRED YES C_EXTENSIONS NO)
     if(MSVC)
@@ -120,4 +123,16 @@ if(BUILD_TESTING)
         "${CMAKE_CURRENT_SOURCE_DIR}/tests/pcap_tshark.py" "$<TARGET_FILE:wiretap-pcap-io-test>" "$<TARGET_FILE:wiretap>")
     add_test(NAME wiretap-cli COMMAND "${Python3_EXECUTABLE}"
         "${CMAKE_CURRENT_SOURCE_DIR}/tests/check.py" "$<TARGET_FILE:wiretap>" "$<TARGET_FILE:wiretap-frame-list-test>")
+    foreach(wiretap_ui_target wiretap-picker-test wiretap-filter-ui-test wiretap-bandwidth-ui-test)
+        if(TARGET ${wiretap_ui_target})
+            target_sources(${wiretap_ui_target} PRIVATE ${wiretap_packet_detail_sources})
+        endif()
+    endforeach()
+    add_executable(wiretap-packet-detail-test tests/test_packet_detail.c src/packet_detail.c
+        src/packet_detail_render.c src/packet_detail_file.c src/packet_detail_view.c src/capture.c src/terminal.c)
+    target_include_directories(wiretap-packet-detail-test PRIVATE src)
+    wiretap_strict(wiretap-packet-detail-test)
+    add_test(NAME wiretap-packet-detail COMMAND wiretap-packet-detail-test)
+    add_test(NAME wiretap-packet-detail-cli COMMAND "${Python3_EXECUTABLE}"
+        "${CMAKE_CURRENT_SOURCE_DIR}/tests/packet_detail_cli.py" "$<TARGET_FILE:wiretap>")
 endif()

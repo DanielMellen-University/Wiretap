@@ -11,6 +11,7 @@
 #include <inttypes.h>
 #include <stdio.h>
 #include <string.h>
+#include "packet_detail_cli.h"
 
 static void usage(FILE *out)
 {
@@ -19,6 +20,8 @@ static void usage(FILE *out)
           "Usage: wiretap [--interface <name|number> [--authorized]]\n"
           "Usage: wiretap --pick-interface\n"
           "Usage: wiretap --view-recorded <file.pcap>\n"
+          "Usage: wiretap --detail <packet-number> [--field N] [--] <file.pcap>\n"
+          "Usage: wiretap --detail-view [--packet N] [--field N] [--] <file.pcap>\n"
           "Usage: wiretap --bandwidth [--packets] [--local <IP>] [--] <file.pcap>\n"
           "Usage: wiretap --follow <file.pcap>\n"
           "Usage: wiretap --follow-record <packet-number> <file.pcap>\n"
@@ -112,6 +115,12 @@ int main(int argc, char *argv[])
     }
     if (argc == 3 && strcmp(argv[1], "--view-recorded") == 0) {
         return view_recorded(argv[2]);
+    }
+    if (argc >= 2 && strcmp(argv[1], "--detail") == 0) {
+        return packet_detail_command(argc - 2, argv + 2);
+    }
+    if (argc >= 2 && strcmp(argv[1], "--detail-view") == 0) {
+        return packet_detail_view_command(argc - 2, argv + 2);
     }
     if (argc >= 2 && strcmp(argv[1], "--bandwidth") == 0) {
         return bandwidth_file(argc - 2, argv + 2);

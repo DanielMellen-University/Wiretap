@@ -1,0 +1,38 @@
+Packet 1 detail
+Captured 42 bytes, wire length 42 bytes, link type 1
+Complete: all bytes on the wire were captured.
+
+Ethernet (bytes 0-13)
+   1 Destination MAC: 00:11:22:33:44:55  [bytes 0-5]
+      Hardware address of the device on this network that should receive the frame.
+   2 Source MAC: 66:77:88:99:aa:bb  [bytes 6-11]
+      Hardware address of the device on this network that sent the frame.
+   3 EtherType: 0x0806 (ARP)  [bytes 12-13]
+      Identifies the protocol inside the frame, such as IPv4, IPv6, or ARP.
+
+Address Resolution Protocol (ARP) (bytes 14-41)
+   4 Hardware type: 1 (0x0001)  [bytes 14-15]
+      The link layer address format, 1 for Ethernet.
+   5 Protocol type: 2048 (0x0800)  [bytes 16-17]
+      The network protocol address format, 0x0800 for IPv4.
+   6 Hardware address length: 6 (0x06) bytes  [byte 18]
+      Size of each hardware address in bytes.
+   7 Protocol address length: 4 (0x04) bytes  [byte 19]
+      Size of each protocol address in bytes.
+   8 Operation: 1 (request)  [bytes 20-21]
+      1 asks who has a protocol address, 2 answers with the hardware address.
+ > 9 Sender hardware address: 66:77:88:99:aa:bb  [bytes 22-27]
+      The MAC address of the device that sent this ARP message.
+  10 Sender protocol address: 192.168.0.1  [bytes 28-31]
+      The IP address of the device that sent this ARP message.
+  11 Target hardware address: 00:00:00:00:00:00  [bytes 32-37]
+      The MAC address being asked about, often empty in a request.
+  12 Target protocol address: 192.168.0.2  [bytes 38-41]
+      The IP address whose MAC address is being requested.
+
+Selected field 9: Sender hardware address = 66:77:88:99:aa:bb (bytes 22-27)
+
+Raw bytes (42 captured):
+0000   00 11 22 33 44 55 66 77  88 99 aa bb 08 06 00 01  |.."3DUfw........|
+0010   08 00 06 04 00 01[66 77  88 99 aa bb]c0 a8 00 01  |......[fw....]....|
+0020   00 00 00 00 00 00 c0 a8  00 02                    |..........|
