@@ -2,6 +2,7 @@
 #define WIRETAP_HELP_TEXT_H
 
 #include <stddef.h>
+#include <stdbool.h>
 #include <stdio.h>
 
 /* Plain-English help, intro, and key-bar text shared by every view.
