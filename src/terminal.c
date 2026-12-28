@@ -54,6 +54,7 @@ TerminalKey terminal_feed(TerminalKeys *keys, unsigned char byte)
     case '\r': return KEY_ENTER;
     case ' ': return KEY_SPACE;
     case '/': return KEY_FILTER;
+    case '?': return KEY_HELP;
     case 'b':
     case 'B': return KEY_BANDWIDTH;
     case 's':

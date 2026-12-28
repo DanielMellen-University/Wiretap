@@ -19,6 +19,7 @@ int main(void)
     CHECK(terminal_feed(&keys, '\n') == KEY_ENTER);
     CHECK(terminal_feed(&keys, ' ') == KEY_SPACE);
     CHECK(terminal_feed(&keys, '/') == KEY_FILTER);
+    CHECK(terminal_feed(&keys, '?') == KEY_HELP);
     CHECK(terminal_feed(&keys, 'B') == KEY_BANDWIDTH);
     CHECK(terminal_feed(&keys, 's') == KEY_SORT_ORDER);
     CHECK(terminal_feed(&keys, 'y') == KEY_YES);
@@ -43,6 +44,7 @@ int main(void)
     CHECK(terminal_feed(&keys, 'q') == KEY_TEXT && keys.character == 'q');
     CHECK(terminal_feed(&keys, 'y') == KEY_TEXT && keys.character == 'y');
     CHECK(terminal_feed(&keys, '/') == KEY_TEXT && keys.character == '/');
+    CHECK(terminal_feed(&keys, '?') == KEY_TEXT && keys.character == '?');
     CHECK(terminal_feed(&keys, 'b') == KEY_TEXT && keys.character == 'b');
     CHECK(terminal_feed(&keys, 'S') == KEY_TEXT && keys.character == 'S');
     CHECK(terminal_feed(&keys, 127) == KEY_BACKSPACE);
