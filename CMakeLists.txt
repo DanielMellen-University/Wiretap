@@ -133,7 +133,7 @@ if(BUILD_TESTING)
         endif()
     endforeach()
     add_executable(wiretap-packet-detail-test tests/test_packet_detail.c src/packet_detail.c
-        src/packet_detail_render.c src/packet_detail_file.c src/packet_detail_view.c src/capture.c src/terminal.c)
+        src/packet_detail_render.c src/packet_detail_file.c src/packet_detail_view.c src/capture.c src/terminal.c src/help_text.c)
     target_include_directories(wiretap-packet-detail-test PRIVATE src)
     wiretap_strict(wiretap-packet-detail-test)
     add_test(NAME wiretap-packet-detail COMMAND wiretap-packet-detail-test)
