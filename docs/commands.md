@@ -18,6 +18,11 @@
 | `wiretap --capture-summary <interface> --authorized` | Print aggregate counts from a short, explicitly authorized local capture. |
 | `wiretap open [--summary \| --limit N] <file.pcap>` | Open a saved classic PCAP file with the same preview, summary, and limit options as `wiretap <file.pcap>`. |
 | `wiretap record <interface> --authorized --save <file.pcap>` | Run a short, explicitly authorized local capture and save the session as a classic PCAP file. The destination must not exist yet. |
-| `wiretap --help` / `wiretap --version` | Print usage or the version. |
+| `wiretap --help` / `wiretap --version` | Print usage with the plain-English guide, or the version. |
+| `wiretap --intro` | Print the beginner guide. Shown only on request; nothing is saved. |
 
 Saved-file modes never open a network interface. Local modes ask for confirmation first and stop after three seconds or 128 reads.
+
+In every interactive view, `?` opens the help screen (views, keys, and
+a short glossary: IP address, port, protocol, packet, PCAP file,
+interface) and the bottom key bar lists the keys that work there.
