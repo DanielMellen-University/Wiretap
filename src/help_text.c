@@ -218,3 +218,15 @@ void intro_print(FILE *out, unsigned width)
     };
     print_lines(out, lines, sizeof lines / sizeof lines[0], width);
 }
+
+void help_permissions_print(FILE *out, unsigned width)
+{
+    static const char *const lines[] = {
+        "Permissions, in plain English",
+        "",
+        "Opening a saved PCAP file needs no administrator rights: it is just reading a file you already have.",
+        "Watching live traffic is different. Operating systems guard raw packet access, so live capture may ask for administrator permission or fail without it. Wiretap never elevates itself and never changes permissions; if capture is refused, use a saved file instead.",
+        "Only capture on networks you own or have permission to observe.",
+    };
+    print_lines(out, lines, sizeof lines / sizeof lines[0], width);
+}

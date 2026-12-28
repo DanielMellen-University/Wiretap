@@ -44,4 +44,7 @@ void help_print(FILE *out, unsigned width);
    keeps no first-run marker and writes nothing to your home folder. */
 void intro_print(FILE *out, unsigned width);
 
+/* Why saved files need no admin rights and live capture might. */
+void help_permissions_print(FILE *out, unsigned width);
+
 #endif
