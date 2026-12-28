@@ -23,6 +23,14 @@ The recording runs the real program on the synthetic capture from `examples/make
 - Offers a consent-first local view with filters by protocol, address, or port. Capture stops after three seconds or 128 reads.
 - Runs on Linux and Windows from one C11 codebase, built with CMake and checked by CI on both systems.
 
+## New here?
+
+Run `wiretap --intro` for a one-screen beginner guide, shown only when
+you ask. In any view, `?` opens plain-English help with a glossary
+(IP address, port, protocol, packet), and the key bar at the bottom
+lists the keys that work there. Opening a saved capture needs no
+administrator access; only live capture may ask for it.
+
 ## Build
 
 Use a C11 compiler and CMake 3.20 or newer:
