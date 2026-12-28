@@ -40,4 +40,8 @@ size_t help_fit_line(const char *input, char *output, size_t capacity,
    glossary. Width is the terminal width in columns, 0 for 80. */
 void help_print(FILE *out, unsigned width);
 
+/* First-run guide shown only on explicit request (--intro). Wiretap
+   keeps no first-run marker and writes nothing to your home folder. */
+void intro_print(FILE *out, unsigned width);
+
 #endif

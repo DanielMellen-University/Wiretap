@@ -202,3 +202,19 @@ void help_print(FILE *out, unsigned width)
         print_wrapped(out, entry, width);
     }
 }
+
+void intro_print(FILE *out, unsigned width)
+{
+    static const char *const lines[] = {
+        "Welcome to Wiretap",
+        "",
+        "Wiretap shows who your computer is talking to, in plain English, one packet at a time. It is a learning tool, not a full network analyzer.",
+        "",
+        "The safest way to start is a saved capture file: wiretap demo.pcap opens one with no administrator access and no network activity. Python can make a fake sample with examples/make_demo.py.",
+        "",
+        "To watch your own traffic, run wiretap with no arguments, pick your Wi-Fi or Ethernet interface with the arrow keys, and confirm you have permission. Capture is short and bounded, headers only, and stops on its own.",
+        "",
+        "Press ? in any view for help, and Q to quit. Run wiretap --help for every command.",
+    };
+    print_lines(out, lines, sizeof lines / sizeof lines[0], width);
+}
