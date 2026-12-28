@@ -3,6 +3,7 @@
 #include "live.h"
 #include "interfaces.h"
 #include "picker.h"
+#include "onboarding.h"
 #include "summary.h"
 #include "view.h"
 #include "conversation_view.h"
@@ -16,7 +17,7 @@
 static void usage(FILE *out)
 {
     fputs("Usage: wiretap [--summary | --limit N] [--] <file.pcap>\n"
-          "Usage: wiretap [--help | --version | --list-interfaces]\n"
+          "Usage: wiretap [--help | --version | --intro | --list-interfaces]\n"
           "Usage: wiretap [--interface <name|number> [--authorized]]\n"
           "Usage: wiretap --pick-interface\n"
           "Usage: wiretap --view-recorded <file.pcap>\n"
@@ -84,6 +85,10 @@ int main(int argc, char *argv[])
     bool limit_set = false;
     bool options = true;
 
+    if (argc == 2 && strcmp(argv[1], "--intro") == 0) {
+        onboarding_intro(stdout);
+        return fflush(stdout) == 0 ? 0 : 1;
+    }
     if (argc >= 2 && strcmp(argv[1], "record") == 0) {
         return pcap_cli_record(argc - 1, argv + 1);
     }

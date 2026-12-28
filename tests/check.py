@@ -112,6 +112,18 @@ class CommandTests(unittest.TestCase):
         self.assertIn("Usage: wiretap", result.stdout)
         self.assertEqual(result.stderr, "")
 
+    def test_intro_is_ascii_offline_and_needs_no_file(self):
+        result = run("--intro")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(result.stderr, "")
+        self.assertTrue(result.stdout.isascii())
+        self.assertIn("Welcome to Wiretap", result.stdout)
+        self.assertIn("wiretap open sample.pcap", result.stdout)
+        self.assertIn("No admin rights or live capture are needed", result.stdout)
+        self.assertIn("does not start capture", result.stdout)
+        self.assertNotIn("Local view:", result.stdout)
+        self.assertEqual(run("--intro", "unexpected").returncode, 2)
+
     def test_version(self):
         self.assertEqual(run("--version").stdout.strip(), "Wiretap 0.1.0")
 
