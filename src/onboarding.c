@@ -1,5 +1,7 @@
 #include "onboarding.h"
 
+#include <string.h>
+
 void onboarding_intro(FILE *out)
 {
     fputs("Welcome to Wiretap\n"
@@ -16,4 +18,16 @@ void onboarding_intro(FILE *out)
           "you can still open saved files without changing permissions.\n"
           "\n"
           "Showing this guide does not start capture.\n", out);
+}
+
+void onboarding_keys(FILE *out, unsigned columns, const char *wide, const char *compact)
+{
+    size_t room = columns > 1u ? columns - 1u : 0u;
+    const char *keys = strlen(wide) <= room ? wide : compact;
+    size_t length = strlen(keys);
+    if (length > room) {
+        length = room;
+    }
+    (void)fwrite(keys, 1u, length, out);
+    fputc('\n', out);
 }

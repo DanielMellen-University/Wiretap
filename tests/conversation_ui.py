@@ -40,12 +40,12 @@ def main(binary):
             before = termios.tcgetattr(slave)
             proc = subprocess.Popen([binary, "--follow", str(path)], stdin=slave, stdout=slave,
                                     stderr=slave, env={**os.environ, "TERM": "xterm"})
-            catalog = wait_for(master, b"Saved packet conversations", b"#3")
+            catalog = wait_for(master, b"Saved packet conversations", b"#3", b"Keys: Up/Down Select")
             assert b"> #1" in catalog
             os.write(master, b"\x1b[B")
             wait_for(master, b"> #2", b"#3")
             os.write(master, b"\r")
-            first = wait_for(master, b"Following conversation | 3 packets", b"#2")
+            first = wait_for(master, b"Following conversation | 3 packets", b"#2", b"Keys: Up/Down Scroll")
             assert first.index(b"#3") < first.index(b"#1") < first.index(b"#2")
             assert b"target hidden" not in first
             # Replace the path after indexing: the already-open file is the only

@@ -2,6 +2,7 @@
 #include "conversation_file.h"
 #include "conversation_render.h"
 #include "terminal.h"
+#include "onboarding.h"
 
 #include <inttypes.h>
 #include <stdlib.h>
@@ -73,7 +74,6 @@ static bool draw_records(const Terminal *terminal, const ConversationFile *index
     unsigned rows, columns;
     size_t width, first;
     terminal_screen_size(&rows, &columns);
-    (void)columns;
     width = visible_rows(rows);
     first = page_start(cursor, width);
     if (!terminal_screen_clear(terminal)) {
@@ -81,12 +81,13 @@ static bool draw_records(const Terminal *terminal, const ConversationFile *index
     }
     printf("Saved packet conversations | %" PRIu32 " scanned%s\n",
            index->scanned, index->limited ? " (scan limit)" : "");
-    puts("Up/Down selects a packet. Enter follows it. Q quits.");
     conversation_endpoints(stdout, &index->events[cursor].key);
     for (size_t i = first; i < index->count && i - first < width; ++i) {
         fputs(i == cursor ? "> " : "  ", stdout);
         conversation_row(stdout, &index->events[i], index->nanoseconds);
     }
+    onboarding_keys(stdout, columns, "Keys: Up/Down Select | Enter Follow | Q/Esc Quit",
+                    "Q/Esc  Up/Down  Enter");
     return fflush(stdout) == 0;
 }
 
@@ -113,7 +114,6 @@ static bool draw_group(const Terminal *terminal, ConversationFile *index,
     }
     printf("Following conversation | %zu packets%s\n",
            count, index->limited ? " (scan limit)" : "");
-    puts("Up/Down scrolls. Space toggles limited saved text. Esc returns. Q quits.");
     if (show_text && !have_previews) {
         puts("Saved text unavailable: the file could not be reread or its records changed.");
     }
@@ -130,6 +130,8 @@ static bool draw_group(const Terminal *terminal, ConversationFile *index,
             printf("    %.*s\n", (int)available, previews[offset].line);
         }
     }
+    onboarding_keys(stdout, columns, "Keys: Up/Down Scroll | Space Saved text | Esc Back | Q Quit",
+                    "Q  Esc  Up/Down  Space");
     return fflush(stdout) == 0;
 }
 
