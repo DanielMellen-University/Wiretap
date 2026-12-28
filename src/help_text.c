@@ -49,3 +49,34 @@ const char *help_key_bar(HelpView view)
     }
     return "? Help   Q Quit";
 }
+
+size_t help_ascii_fallback(const char *input, char *output, size_t capacity)
+{
+    size_t written = 0;
+    if (capacity == 0) {
+        return 0;
+    }
+    for (size_t i = 0; input[i] != '\0'; ++i) {
+        unsigned char byte = (unsigned char)input[i];
+        char ch;
+        if (byte >= 0x80u) {
+            /* One '?' per UTF-8 sequence: skip its continuation bytes. */
+            while ((unsigned char)input[i + 1] >= 0x80u &&
+                   (unsigned char)input[i + 1] < 0xC0u) {
+                ++i;
+            }
+            ch = '?';
+        } else if (byte == '\t') {
+            ch = ' ';
+        } else if (byte >= 32u && byte <= 126u) {
+            ch = (char)byte;
+        } else {
+            ch = '?';
+        }
+        if (written + 1u < capacity) {
+            output[written++] = ch;
+        }
+    }
+    output[written] = '\0';
+    return written;
+}

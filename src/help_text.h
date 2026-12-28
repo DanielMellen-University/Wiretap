@@ -26,4 +26,9 @@ typedef enum {
    so the keys that work there are always visible. */
 const char *help_key_bar(HelpView view);
 
+/* Copy text keeping only printable ASCII. UTF-8 sequences and control
+   bytes become a single '?', tabs become spaces, so help stays legible
+   where Unicode is unavailable. Returns the length written. */
+size_t help_ascii_fallback(const char *input, char *output, size_t capacity);
+
 #endif
