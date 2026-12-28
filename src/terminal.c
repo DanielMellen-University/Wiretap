@@ -60,6 +60,7 @@ TerminalKey terminal_feed(TerminalKeys *keys, unsigned char byte)
     case 'S': return KEY_SORT_ORDER;
     case 'w':
     case 'W': return KEY_SAVE;
+    case '?': return KEY_HELP;
     case 'y':
     case 'Y': return KEY_YES;
     case 'n':
