@@ -157,6 +157,10 @@ int main(int argc, char *argv[])
     }
     if (argc == 2 && strcmp(argv[1], "--help") == 0) {
         usage(stdout);
+        fputc('\n', stdout);
+        help_print(stdout, 0);
+        fputc('\n', stdout);
+        help_permissions_print(stdout, 0);
         return 0;
     }
     if (argc == 2 && strcmp(argv[1], "--intro") == 0) {
