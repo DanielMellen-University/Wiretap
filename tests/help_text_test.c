@@ -53,5 +53,36 @@ int main(void)
         CHECK(contains(buffer, "IP address:"));
         CHECK(contains(buffer, "Press ? in any view"));
     }
+    /* ASCII fallback and narrow-terminal fitting. */
+    {
+        char out[128];
+        CHECK(help_ascii_fallback("a\xE2\x80\x94" "b\tc", out, sizeof out) == 5);
+        CHECK(strcmp(out, "a?b c") == 0);
+        CHECK(help_ascii_fallback("plain", out, sizeof out) == 5);
+        CHECK(strcmp(out, "plain") == 0);
+        CHECK(help_fit_line("Up/Down select packet", out, sizeof out, 10) == 10);
+        CHECK(strcmp(out, "Up/Down...") == 0);
+        CHECK(help_fit_line("short", out, sizeof out, 38) == 5);
+        CHECK(strcmp(out, "short") == 0);
+        /* Help at 38 columns: no line overflows the small terminal. */
+        char buffer[8192];
+        FILE *tmp = tmpfile();
+        CHECK(tmp != NULL);
+        help_print(tmp, 38);
+        intro_print(tmp, 42);
+        CHECK(fseek(tmp, 0, SEEK_SET) == 0);
+        size_t got = fread(buffer, 1, sizeof buffer - 1, tmp);
+        buffer[got] = '\0';
+        fclose(tmp);
+        size_t column = 0;
+        for (size_t i = 0; buffer[i] != '\0'; ++i) {
+            if (buffer[i] == '\n') {
+                column = 0;
+            } else {
+                ++column;
+                CHECK(column <= 42);
+            }
+        }
+    }
     return 0;
 }
