@@ -80,3 +80,42 @@ size_t help_ascii_fallback(const char *input, char *output, size_t capacity)
     output[written] = '\0';
     return written;
 }
+
+size_t help_fit_line(const char *input, char *output, size_t capacity,
+                     unsigned width)
+{
+    size_t length = 0;
+    size_t limit;
+    if (capacity == 0) {
+        return 0;
+    }
+    while (input[length] != '\0') {
+        ++length;
+    }
+    limit = capacity - 1u;
+    if (width != 0 && width < limit) {
+        limit = width;
+    }
+    if (length <= limit) {
+        for (size_t i = 0; i < length; ++i) {
+            output[i] = input[i];
+        }
+        output[length] = '\0';
+        return length;
+    }
+    if (limit >= 4u) {
+        for (size_t i = 0; i + 3u < limit; ++i) {
+            output[i] = input[i];
+        }
+        output[limit - 3u] = '.';
+        output[limit - 2u] = '.';
+        output[limit - 1u] = '.';
+        output[limit] = '\0';
+        return limit;
+    }
+    for (size_t i = 0; i < limit; ++i) {
+        output[i] = input[i];
+    }
+    output[limit] = '\0';
+    return limit;
+}

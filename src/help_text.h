@@ -31,4 +31,9 @@ const char *help_key_bar(HelpView view);
    where Unicode is unavailable. Returns the length written. */
 size_t help_ascii_fallback(const char *input, char *output, size_t capacity);
 
+/* Fit one line into a narrow terminal: copy at most width columns,
+   ending with "..." when text was cut. Width 0 means no limit. */
+size_t help_fit_line(const char *input, char *output, size_t capacity,
+                     unsigned width);
+
 #endif
