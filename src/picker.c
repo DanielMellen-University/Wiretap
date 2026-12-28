@@ -21,7 +21,7 @@ const Interface *picker_choose(Terminal *terminal, const InterfaceList *list)
         puts("No selectable interface. Try --view-recorded with a PCAP file.");
         return NULL;
     }
-    puts("Selecting an interface does not start capture.");
+    puts("Selecting does not start capture.");
     puts(help_key_bar(HELP_VIEW_PICKER));
     for (;;) {
         TerminalKey key;
