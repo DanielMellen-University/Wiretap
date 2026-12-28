@@ -13,4 +13,17 @@ size_t help_glossary_count(void);
 const char *help_glossary_term(size_t index);
 const char *help_glossary_definition(size_t index);
 
+typedef enum {
+    HELP_VIEW_PICKER,
+    HELP_VIEW_LIVE,
+    HELP_VIEW_CONVERSATION,
+    HELP_VIEW_CONVERSATION_GROUP,
+    HELP_VIEW_DETAIL,
+    HELP_VIEW_BANDWIDTH
+} HelpView;
+
+/* One consistent key bar per view, shown at the bottom of the screen
+   so the keys that work there are always visible. */
+const char *help_key_bar(HelpView view);
+
 #endif

@@ -30,3 +30,22 @@ const char *help_glossary_definition(size_t index)
 {
     return index < help_glossary_count() ? glossary[index].definition : "";
 }
+
+const char *help_key_bar(HelpView view)
+{
+    switch (view) {
+    case HELP_VIEW_PICKER:
+        return "Up/Down select   Enter choose   ? Help   Q Cancel";
+    case HELP_VIEW_LIVE:
+        return "/ Filter   B Bandwidth   S Sort   W Save   ? Help   Esc Back/Clear   Space Pause   Q Quit";
+    case HELP_VIEW_CONVERSATION:
+        return "Up/Down select packet   Enter follow   ? Help   Q Quit";
+    case HELP_VIEW_CONVERSATION_GROUP:
+        return "Up/Down scroll   Space saved text   ? Help   Esc back   Q Quit";
+    case HELP_VIEW_DETAIL:
+        return "Up/Down select field   n/p or Space next/previous packet   ? Help   Q Quit";
+    case HELP_VIEW_BANDWIDTH:
+        return "B Bandwidth   S Sort bytes/packets   ? Help   Esc back   Q Quit";
+    }
+    return "? Help   Q Quit";
+}
