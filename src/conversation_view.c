@@ -2,6 +2,7 @@
 #include "conversation_file.h"
 #include "conversation_render.h"
 #include "terminal.h"
+#include "help_text.h"
 
 #include <inttypes.h>
 #include <stdlib.h>
@@ -81,7 +82,7 @@ static bool draw_records(const Terminal *terminal, const ConversationFile *index
     }
     printf("Saved packet conversations | %" PRIu32 " scanned%s\n",
            index->scanned, index->limited ? " (scan limit)" : "");
-    puts("Up/Down selects a packet. Enter follows it. Q quits.");
+    puts(help_key_bar(HELP_VIEW_CONVERSATION));
     conversation_endpoints(stdout, &index->events[cursor].key);
     for (size_t i = first; i < index->count && i - first < width; ++i) {
         fputs(i == cursor ? "> " : "  ", stdout);
@@ -113,7 +114,7 @@ static bool draw_group(const Terminal *terminal, ConversationFile *index,
     }
     printf("Following conversation | %zu packets%s\n",
            count, index->limited ? " (scan limit)" : "");
-    puts("Up/Down scrolls. Space toggles limited saved text. Esc returns. Q quits.");
+    puts(help_key_bar(HELP_VIEW_CONVERSATION_GROUP));
     if (show_text && !have_previews) {
         puts("Saved text unavailable: the file could not be reread or its records changed.");
     }
