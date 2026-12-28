@@ -2,6 +2,7 @@
 #include "conversation_file.h"
 #include "conversation_render.h"
 #include "terminal.h"
+#include "help_text.h"
 
 #include <inttypes.h>
 #include <stdlib.h>
@@ -81,7 +82,7 @@ static bool draw_records(const Terminal *terminal, const ConversationFile *index
     }
     printf("Saved packet conversations | %" PRIu32 " scanned%s\n",
            index->scanned, index->limited ? " (scan limit)" : "");
-    puts("Up/Down selects a packet. Enter follows it. Q quits.");
+    puts(help_key_bar(HELP_VIEW_CONVERSATION));
     conversation_endpoints(stdout, &index->events[cursor].key);
     for (size_t i = first; i < index->count && i - first < width; ++i) {
         fputs(i == cursor ? "> " : "  ", stdout);
@@ -113,7 +114,7 @@ static bool draw_group(const Terminal *terminal, ConversationFile *index,
     }
     printf("Following conversation | %zu packets%s\n",
            count, index->limited ? " (scan limit)" : "");
-    puts("Up/Down scrolls. Space toggles limited saved text. Esc returns. Q quits.");
+    puts(help_key_bar(HELP_VIEW_CONVERSATION_GROUP));
     if (show_text && !have_previews) {
         puts("Saved text unavailable: the file could not be reread or its records changed.");
     }
@@ -133,6 +134,19 @@ static bool draw_group(const Terminal *terminal, ConversationFile *index,
     return fflush(stdout) == 0;
 }
 
+static bool draw_help(const Terminal *terminal)
+{
+    unsigned rows, columns;
+    terminal_screen_size(&rows, &columns);
+    (void)rows;
+    if (!terminal_screen_clear(terminal)) {
+        return false;
+    }
+    help_print(stdout, columns);
+    puts(help_key_bar(HELP_VIEW_CONVERSATION));
+    return fflush(stdout) == 0;
+}
+
 int conversation_view_select(const char *path)
 {
     Terminal terminal = {0};
@@ -141,6 +155,7 @@ int conversation_view_select(const char *path)
     size_t group_cursor = 0;
     size_t group_count = 0;
     bool show_text = false;
+    bool show_help = false;
     const ConversationEvent **matches;
     int result = 0;
     const char *error;
@@ -172,12 +187,21 @@ int conversation_view_select(const char *path)
         conversation_close(&index);
         return 2;
     }
-    while (group_count != 0 ? draw_group(&terminal, &index, matches, group_count, group_cursor, show_text) :
+    while (show_help ? draw_help(&terminal) :
+           group_count != 0 ? draw_group(&terminal, &index, matches, group_count, group_cursor, show_text) :
            draw_records(&terminal, &index, cursor)) {
         TerminalKey key;
         do {
             key = terminal_poll(&terminal, 250);
         } while (key == KEY_NONE);
+        if (key == KEY_HELP) {
+            show_help = !show_help;
+            continue;
+        }
+        if (key == KEY_ESCAPE && show_help) {
+            show_help = false;
+            continue;
+        }
         if (key == KEY_QUIT || (key == KEY_ESCAPE && group_count == 0)) {
             goto done;
         }

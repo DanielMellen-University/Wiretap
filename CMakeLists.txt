@@ -8,7 +8,7 @@ endif()
 
 set(wiretap_ui_sources src/main.c src/capture.c src/packet.c src/summary.c src/frame_list.c
     src/live.c src/interfaces.c ${wiretap_linux_framing} src/view.c src/app_summary.c src/app_tls.c src/terminal.c src/picker.c
-    src/filter.c src/filter_edit.c src/live_rows.c src/conversation.c src/conversation_file.c src/conversation_render.c src/conversation_view.c src/conversation_text.c src/bandwidth.c src/bandwidth_view.c src/bandwidth_scope.c src/bandwidth_file.c src/bandwidth_labels.c src/pcap_io.c src/pcap_session.c src/pcap_cli.c)
+    src/filter.c src/filter_edit.c src/live_rows.c src/conversation.c src/conversation_file.c src/conversation_render.c src/conversation_view.c src/conversation_text.c src/bandwidth.c src/bandwidth_view.c src/bandwidth_scope.c src/bandwidth_file.c src/bandwidth_labels.c src/pcap_io.c src/pcap_session.c src/pcap_cli.c src/help_text.c)
 add_executable(wiretap ${wiretap_ui_sources} src/live_linux.c src/live_windows.c)
 set(wiretap_packet_detail_sources src/packet_detail.c src/packet_detail_render.c src/packet_detail_file.c
     src/packet_detail_view.c src/packet_detail_cli.c)
@@ -50,6 +50,10 @@ if(BUILD_TESTING)
         target_link_libraries(wiretap-interfaces-test PRIVATE ws2_32 iphlpapi)
     endif()
     add_test(NAME wiretap-interfaces COMMAND wiretap-interfaces-test)
+    add_executable(wiretap-help-text-test tests/help_text_test.c src/help_text.c)
+    target_include_directories(wiretap-help-text-test PRIVATE src)
+    wiretap_strict(wiretap-help-text-test)
+    add_test(NAME wiretap-help-text COMMAND wiretap-help-text-test)
     add_executable(wiretap-terminal-test tests/terminal_test.c src/terminal.c)
     target_include_directories(wiretap-terminal-test PRIVATE src)
     wiretap_strict(wiretap-terminal-test)
@@ -129,7 +133,7 @@ if(BUILD_TESTING)
         endif()
     endforeach()
     add_executable(wiretap-packet-detail-test tests/test_packet_detail.c src/packet_detail.c
-        src/packet_detail_render.c src/packet_detail_file.c src/packet_detail_view.c src/capture.c src/terminal.c)
+        src/packet_detail_render.c src/packet_detail_file.c src/packet_detail_view.c src/capture.c src/terminal.c src/help_text.c)
     target_include_directories(wiretap-packet-detail-test PRIVATE src)
     wiretap_strict(wiretap-packet-detail-test)
     add_test(NAME wiretap-packet-detail COMMAND wiretap-packet-detail-test)

@@ -1,4 +1,5 @@
-Packet detail view | packet 1 of 1 | Up/Down select field | n/p or Space next/previous packet | Q quit
+Packet detail view | packet 1 of 1
+Up/Down select field   n/p or Space next/previous packet   ? Help   Q Quit
 Packet 1 detail
 Captured 54 bytes, wire length 54 bytes, link type 1
 Complete: all bytes on the wire were captured.

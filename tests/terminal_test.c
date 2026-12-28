@@ -25,6 +25,7 @@ int main(void)
     CHECK(terminal_feed(&keys, 'n') == KEY_QUIT);
     CHECK(terminal_feed(&keys, 'q') == KEY_QUIT);
     CHECK(terminal_feed(&keys, 3) == KEY_QUIT);
+    CHECK(terminal_feed(&keys, '?') == KEY_HELP);
     CHECK(terminal_feed(&keys, 'x') == KEY_NONE);
     CHECK(terminal_feed(&keys, 27) == KEY_NONE);
     CHECK(terminal_expire_escape(&keys) == KEY_ESCAPE);
@@ -45,6 +46,7 @@ int main(void)
     CHECK(terminal_feed(&keys, '/') == KEY_TEXT && keys.character == '/');
     CHECK(terminal_feed(&keys, 'b') == KEY_TEXT && keys.character == 'b');
     CHECK(terminal_feed(&keys, 'S') == KEY_TEXT && keys.character == 'S');
+    CHECK(terminal_feed(&keys, '?') == KEY_TEXT && keys.character == '?');
     CHECK(terminal_feed(&keys, 127) == KEY_BACKSPACE);
     CHECK(terminal_feed(&keys, 8) == KEY_BACKSPACE);
     CHECK(terminal_feed(&keys, 3) == KEY_QUIT);

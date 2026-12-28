@@ -6,6 +6,7 @@
 #include "bandwidth_scope.h"
 #include "bandwidth_view.h"
 #include "pcap_session.h"
+#include "help_text.h"
 
 #include <inttypes.h>
 #include <stdio.h>
@@ -20,7 +21,8 @@ const Interface *picker_choose(Terminal *terminal, const InterfaceList *list)
         puts("No selectable interface. Try --view-recorded with a PCAP file.");
         return NULL;
     }
-    puts("Use the up/down arrows and Enter to select, or Q to cancel. Selecting does not start capture.");
+    puts("Selecting does not start capture.");
+    puts(help_key_bar(HELP_VIEW_PICKER));
     for (;;) {
         TerminalKey key;
         fputs("> ", stdout);
@@ -31,7 +33,14 @@ const Interface *picker_choose(Terminal *terminal, const InterfaceList *list)
         }
         do {
             key = terminal_poll(terminal, 100);
-        } while (key != KEY_UP && key != KEY_DOWN && key != KEY_ENTER && key != KEY_QUIT);
+        } while (key != KEY_UP && key != KEY_DOWN && key != KEY_ENTER && key != KEY_QUIT && key != KEY_HELP);
+        if (key == KEY_HELP) {
+            unsigned rows, columns;
+            terminal_screen_size(&rows, &columns);
+            (void)rows;
+            help_print(stdout, columns);
+            continue;
+        }
         if (key == KEY_QUIT) {
             return NULL;
         }
@@ -89,6 +98,7 @@ typedef struct {
     bool reviewing;
     PcapSession session;
     bool save_requested;
+    bool help_visible;
 } ActiveView;
 
 static bool live_draw(ActiveView *active)
@@ -104,7 +114,20 @@ static bool live_draw(ActiveView *active)
     fputs("Local view: ", stdout);
     interface_print(stdout, active->selection,
                     (size_t)(active->selection - active->interfaces->entries) + 1);
-    puts("\n/ Filter   B Bandwidth   S Sort   W Save   Esc Back/Clear   Space Pause   Q Quit");
+    {
+        char bar[160];
+        help_fit_line(help_key_bar(HELP_VIEW_LIVE), bar, sizeof bar, width);
+        printf("\n%s\n", bar);
+    }
+    if (active->help_visible) {
+        help_print(stdout, width);
+        active->last_draw = terminal_now_ms();
+        active->dirty = false;
+        if (fflush(stdout) != 0) {
+            active->stopped = true;
+        }
+        return !active->stopped;
+    }
     if (active->save_requested) {
         puts("Save requested: you will be asked for a .pcap file name when the view closes.");
     }
@@ -151,7 +174,13 @@ static bool live_input(ActiveView *active, unsigned timeout)
         return false;
     }
     changed = false;
-    if (key == KEY_BANDWIDTH || (key == KEY_ESCAPE && active->bandwidth_visible)) {
+    if (key == KEY_HELP && !active->editor.open) {
+        active->help_visible = !active->help_visible;
+        changed = true;
+    } else if (key == KEY_ESCAPE && active->help_visible) {
+        active->help_visible = false;
+        changed = true;
+    } else if (key == KEY_BANDWIDTH || (key == KEY_ESCAPE && active->bandwidth_visible)) {
         active->bandwidth_visible = !active->bandwidth_visible;
         changed = true;
     } else if (key == KEY_SORT_ORDER && active->bandwidth_visible) {

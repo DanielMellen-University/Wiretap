@@ -12,11 +12,12 @@
 #include <stdio.h>
 #include <string.h>
 #include "packet_detail_cli.h"
+#include "help_text.h"
 
 static void usage(FILE *out)
 {
     fputs("Usage: wiretap [--summary | --limit N] [--] <file.pcap>\n"
-          "Usage: wiretap [--help | --version | --list-interfaces]\n"
+          "Usage: wiretap [--help | --intro | --version | --list-interfaces]\n"
           "Usage: wiretap [--interface <name|number> [--authorized]]\n"
           "Usage: wiretap --pick-interface\n"
           "Usage: wiretap --view-recorded <file.pcap>\n"
@@ -156,6 +157,14 @@ int main(int argc, char *argv[])
     }
     if (argc == 2 && strcmp(argv[1], "--help") == 0) {
         usage(stdout);
+        fputc('\n', stdout);
+        help_print(stdout, 0);
+        fputc('\n', stdout);
+        help_permissions_print(stdout, 0);
+        return 0;
+    }
+    if (argc == 2 && strcmp(argv[1], "--intro") == 0) {
+        intro_print(stdout, 0);
         return 0;
     }
     if (argc >= 2 && strcmp(argv[1], "--capture-summary") == 0) {

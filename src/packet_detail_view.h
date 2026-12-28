@@ -11,6 +11,7 @@ typedef struct {
     size_t field;
     size_t scroll;
     bool quit;
+    bool help_visible;
 } DetailView;
 
 void detail_view_init(DetailView *view, const DetailCapture *capture, size_t packet, size_t field);

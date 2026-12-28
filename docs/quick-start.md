@@ -22,3 +22,12 @@ cmake --build build --config Release
 ```
 
 Run `./build/wiretap --help` for the full list of modes.
+
+## New to networking?
+
+Run `./build/wiretap --intro` for a one-screen guide. It is shown only
+when you ask: Wiretap keeps no first-run marker and writes nothing to
+your home folder. Inside any view, press `?` for help in plain English
+and `Q` to quit. Opening a saved `.pcap` file needs no administrator
+access; only live capture may ask for it, and Wiretap never elevates
+itself.

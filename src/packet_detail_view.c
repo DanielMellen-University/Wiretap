@@ -1,5 +1,6 @@
 #include "packet_detail_view.h"
 #include "packet_detail_render.h"
+#include "help_text.h"
 
 #include <inttypes.h>
 
@@ -17,6 +18,7 @@ void detail_view_init(DetailView *view, const DetailCapture *capture, size_t pac
     view->field = field;
     view->scroll = 0;
     view->quit = false;
+    view->help_visible = false;
     if (capture->count != 0) {
         PacketDetail detail = current_detail(view);
         if (view->field > detail.field_count) {
@@ -52,6 +54,14 @@ bool detail_view_key(DetailView *view, TerminalKey key, unsigned char character)
         return false;
     }
     detail = current_detail(view);
+    if (key == KEY_HELP) {
+        view->help_visible = !view->help_visible;
+        return true;
+    }
+    if (key == KEY_ESCAPE && view->help_visible) {
+        view->help_visible = false;
+        return true;
+    }
     if (key == KEY_QUIT || key == KEY_ESCAPE) {
         view->quit = true;
         return false;
@@ -116,8 +126,13 @@ void detail_view_draw(FILE *out, const DetailView *view, bool ansi)
         return;
     }
     detail = current_detail(view);
-    fprintf(out, "Packet detail view | packet %zu of %zu | Up/Down select field | n/p or Space next/previous packet | Q quit\n",
-           view->packet + 1u, view->capture->count);
+    fprintf(out, "Packet detail view | packet %zu of %zu\n%s\n",
+           view->packet + 1u, view->capture->count,
+           help_key_bar(HELP_VIEW_DETAIL));
+    if (view->help_visible) {
+        help_print(out, 0);
+        return;
+    }
     options.number = (uint64_t)view->packet + 1u;
     options.selected_field = view->field;
     options.ansi = ansi;
