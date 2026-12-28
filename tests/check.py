@@ -112,6 +112,19 @@ class CommandTests(unittest.TestCase):
         self.assertIn("Usage: wiretap", result.stdout)
         self.assertEqual(result.stderr, "")
 
+    def test_intro(self):
+        result = run("--intro")
+        self.assertEqual(result.returncode, 0)
+        self.assertIn("Welcome to Wiretap", result.stdout)
+        self.assertIn("no administrator access", result.stdout)
+        self.assertEqual(result.stderr, "")
+
+    def test_help_guide(self):
+        result = run("--help")
+        self.assertIn("Wiretap help", result.stdout)
+        self.assertIn("IP address:", result.stdout)
+        self.assertIn("never elevates itself", result.stdout)
+
     def test_version(self):
         self.assertEqual(run("--version").stdout.strip(), "Wiretap 0.1.0")
 

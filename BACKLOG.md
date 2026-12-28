@@ -12,5 +12,5 @@ Keep each PR focused, reviewable and covered by tests. Use synthetic capture fix
 | WT-006 | Packet layers and raw hex bytes view |
 | WT-007 | Save and open Wireshark-readable .pcap files |
 | WT-008 | Top bandwidth users (done, #7) |
-| WT-009 | Beginner-friendly TUI polish, help, and onboarding |
+| WT-009 | Beginner-friendly TUI polish, help, and onboarding (explicit --intro, ? help screen, per-view key bars) |
 | WT-010 | Release v1.0.0 |
