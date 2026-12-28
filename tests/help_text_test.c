@@ -35,5 +35,23 @@ int main(void)
     }
     CHECK(contains(help_key_bar(HELP_VIEW_LIVE), "/ Filter"));
     CHECK(contains(help_key_bar(HELP_VIEW_DETAIL), "select field"));
+    /* Intro and permissions explain the no-admin saved-file path. */
+    {
+        char buffer[8192];
+        FILE *tmp = tmpfile();
+        CHECK(tmp != NULL);
+        intro_print(tmp, 80);
+        help_permissions_print(tmp, 80);
+        help_print(tmp, 80);
+        CHECK(fseek(tmp, 0, SEEK_SET) == 0);
+        size_t got = fread(buffer, 1, sizeof buffer - 1, tmp);
+        buffer[got] = '\0';
+        fclose(tmp);
+        CHECK(contains(buffer, "Welcome to Wiretap"));
+        CHECK(contains(buffer, "no administrator access"));
+        CHECK(contains(buffer, "never elevates itself"));
+        CHECK(contains(buffer, "IP address:"));
+        CHECK(contains(buffer, "Press ? in any view"));
+    }
     return 0;
 }
