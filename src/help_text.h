@@ -36,4 +36,8 @@ size_t help_ascii_fallback(const char *input, char *output, size_t capacity);
 size_t help_fit_line(const char *input, char *output, size_t capacity,
                      unsigned width);
 
+/* The ? help screen: every view and key in plain English, then the
+   glossary. Width is the terminal width in columns, 0 for 80. */
+void help_print(FILE *out, unsigned width);
+
 #endif

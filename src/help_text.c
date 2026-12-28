@@ -119,3 +119,86 @@ size_t help_fit_line(const char *input, char *output, size_t capacity,
     output[limit] = '\0';
     return limit;
 }
+
+/* Word-wrap one paragraph to width columns (80 when width is 0, never
+   narrower than 20 so small terminals still get readable lines). */
+static void print_wrapped(FILE *out, const char *text, unsigned width)
+{
+    unsigned limit = width == 0 ? 80u : width;
+    unsigned column = 0;
+    if (limit < 20u) {
+        limit = 20u;
+    }
+    for (size_t i = 0; text[i] != '\0';) {
+        size_t word = 0;
+        while (text[i + word] != '\0' && text[i + word] != ' ') {
+            ++word;
+        }
+        if (column != 0 && column + 1u + word > limit) {
+            fputc('\n', out);
+            column = 0;
+        }
+        if (column != 0) {
+            fputc(' ', out);
+            ++column;
+        }
+        for (size_t j = 0; j < word; ++j) {
+            fputc(text[i + j], out);
+        }
+        column += (unsigned)word;
+        i += word;
+        while (text[i] == ' ') {
+            ++i;
+        }
+    }
+    fputc('\n', out);
+}
+
+static void print_lines(FILE *out, const char *const *lines, size_t count,
+                        unsigned width)
+{
+    for (size_t i = 0; i < count; ++i) {
+        if (lines[i][0] == '\0') {
+            fputc('\n', out);
+        } else {
+            print_wrapped(out, lines[i], width);
+        }
+    }
+}
+
+void help_print(FILE *out, unsigned width)
+{
+    static const char *const lines[] = {
+        "Wiretap help",
+        "",
+        "Wiretap explains network traffic in plain English. Saved PCAP files are the main path: opening one never touches the network and needs no administrator access.",
+        "",
+        "Views and keys",
+        "Interface picker: Up and Down choose a network interface, Enter selects it, Q cancels. Selecting an interface does not start capture; you are asked to confirm first.",
+        "Live view: / filters rows by protocol, address, or port. B shows bandwidth totals, S sorts them, W asks to save the session when the view closes, Space pauses, Esc goes back or clears the filter, Q quits.",
+        "Conversations: Up and Down select a packet, Enter follows its conversation, Space shows limited saved text, Esc returns, Q quits.",
+        "Packet detail: Up and Down select a field, n and p or Space move between packets, Q quits.",
+        "In every view, ? shows this help and Q quits.",
+        "",
+        "Words you will see",
+    };
+    print_lines(out, lines, sizeof lines / sizeof lines[0], width);
+    for (size_t i = 0; i < help_glossary_count(); ++i) {
+        char entry[512];
+        size_t used = 0;
+        const char *term = help_glossary_term(i);
+        const char *definition = help_glossary_definition(i);
+        for (size_t j = 0; term[j] != '\0' && used + 1u < sizeof entry; ++j) {
+            entry[used++] = term[j];
+        }
+        if (used + 2u < sizeof entry) {
+            entry[used++] = ':';
+            entry[used++] = ' ';
+        }
+        for (size_t j = 0; definition[j] != '\0' && used + 1u < sizeof entry; ++j) {
+            entry[used++] = definition[j];
+        }
+        entry[used] = '\0';
+        print_wrapped(out, entry, width);
+    }
+}
