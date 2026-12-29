@@ -63,10 +63,18 @@ TerminalKey terminal_feed(TerminalKeys *keys, unsigned char byte)
     case '?': return KEY_HELP;
     case 'y':
     case 'Y': return KEY_YES;
+    case 'p':
+    case 'P':
+        keys->character = byte;
+        return KEY_TEXT;
     case 'n':
     case 'N':
     case 'q':
-    case 'Q': return KEY_QUIT;
+    case 'Q':
+        /* Keep the character so the detail view can tell n (next
+           packet) from q (quit); other views still see KEY_QUIT. */
+        keys->character = byte;
+        return KEY_QUIT;
     default: return KEY_NONE;
     }
 }
