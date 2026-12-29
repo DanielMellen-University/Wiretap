@@ -27,6 +27,10 @@ typedef enum {
    so the keys that work there are always visible. */
 const char *help_key_bar(HelpView view);
 
+/* Print the view key bar as one line fitted to width columns (0 means
+   no limit), for the bottom of the screen in every view. */
+void help_key_bar_print(FILE *out, HelpView view, unsigned width);
+
 /* Copy text keeping only printable ASCII. UTF-8 sequences and control
    bytes become a single '?', tabs become spaces, so help stays legible
    where Unicode is unavailable. Returns the length written. */

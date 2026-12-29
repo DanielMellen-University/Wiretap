@@ -50,6 +50,13 @@ const char *help_key_bar(HelpView view)
     return "? Help   Q Quit";
 }
 
+void help_key_bar_print(FILE *out, HelpView view, unsigned width)
+{
+    char bar[160];
+    help_fit_line(help_key_bar(view), bar, sizeof bar, width);
+    fprintf(out, "%s\n", bar);
+}
+
 size_t help_ascii_fallback(const char *input, char *output, size_t capacity)
 {
     size_t written = 0;
