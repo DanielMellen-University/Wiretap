@@ -63,10 +63,18 @@ TerminalKey terminal_feed(TerminalKeys *keys, unsigned char byte)
     case '?': return KEY_HELP;
     case 'y':
     case 'Y': return KEY_YES;
+    case 'p':
+    case 'P':
+        keys->character = byte;
+        return KEY_TEXT;
     case 'n':
     case 'N':
     case 'q':
-    case 'Q': return KEY_QUIT;
+    case 'Q':
+        /* Keep the character so the detail view can tell n (next
+           packet) from q (quit); other views still see KEY_QUIT. */
+        keys->character = byte;
+        return KEY_QUIT;
     default: return KEY_NONE;
     }
 }
@@ -147,6 +155,15 @@ void terminal_screen_size(unsigned *rows, unsigned *columns)
     bool known = ioctl(STDOUT_FILENO, TIOCGWINSZ, &size) == 0;
     *rows = known && size.ws_row != 0 ? (unsigned)size.ws_row : 24u;
     *columns = known && size.ws_col != 0 ? (unsigned)size.ws_col : 80u;
+}
+
+unsigned terminal_columns(void)
+{
+    struct winsize size = {0};
+    if (ioctl(STDOUT_FILENO, TIOCGWINSZ, &size) != 0 || size.ws_col == 0) {
+        return 0;
+    }
+    return (unsigned)size.ws_col;
 }
 
 uint64_t terminal_now_ms(void)
@@ -263,6 +280,15 @@ void terminal_screen_size(unsigned *rows, unsigned *columns)
         *rows = 24;
         *columns = 80;
     }
+}
+
+unsigned terminal_columns(void)
+{
+    CONSOLE_SCREEN_BUFFER_INFO size;
+    if (GetConsoleScreenBufferInfo(GetStdHandle(STD_OUTPUT_HANDLE), &size) == 0) {
+        return 0;
+    }
+    return (unsigned)(size.srWindow.Right - size.srWindow.Left + 1);
 }
 
 uint64_t terminal_now_ms(void)

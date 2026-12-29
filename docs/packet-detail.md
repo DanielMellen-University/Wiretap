@@ -24,6 +24,9 @@ When a capture saved fewer bytes than the packet had on the wire, the header lin
 
 ## Interactive view
 
-`--detail-view` opens the same detail in the terminal. Use Up and Down (or k and j) to move the selected field, n or Space for the next packet, and p for the previous packet. Q or Esc leaves the view. `--packet N` and `--field N` choose where the view starts. When output is not a terminal, `--detail-view` prints one plain snapshot instead.
+`--detail-view` opens the same detail in the terminal. Use Up and Down (or k and j) to move the selected field, n or Space for the next packet, and p for the previous packet. Q or Esc leaves the view. `--packet N` and `--field N` choose where the view starts. The view fits the actual terminal width, including narrow terminals,
+where field lines wrap and hex rows shorten; it does not assume 80
+columns. When output is not a terminal, `--detail-view` prints one
+plain snapshot instead.
 
 The view reads saved capture files only. It loads at most 4,096 packets or 16 MiB of packet bytes and says so when it stops early.

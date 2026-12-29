@@ -22,32 +22,49 @@ const Interface *picker_choose(Terminal *terminal, const InterfaceList *list)
         return NULL;
     }
     puts("Selecting does not start capture.");
-    puts(help_key_bar(HELP_VIEW_PICKER));
-    for (;;) {
-        TerminalKey key;
-        fputs("> ", stdout);
-        interface_print(stdout, &list->entries[selected], selected + 1);
-        fputc('\n', stdout);
-        if (fflush(stdout) != 0) {
-            return NULL;
+    {
+        bool help_visible = false;
+        for (;;) {
+            TerminalKey key;
+            if (!help_visible) {
+                fputs("> ", stdout);
+                interface_print(stdout, &list->entries[selected], selected + 1);
+                fputc('\n', stdout);
+            }
+            help_key_bar_print(stdout, HELP_VIEW_PICKER, terminal_columns());
+            if (fflush(stdout) != 0) {
+                return NULL;
+            }
+            do {
+                key = terminal_poll(terminal, 100);
+            } while (key != KEY_UP && key != KEY_DOWN && key != KEY_ENTER &&
+                     key != KEY_QUIT && key != KEY_HELP && key != KEY_ESCAPE);
+            if (key == KEY_HELP) {
+                help_visible = !help_visible;
+                if (help_visible) {
+                    help_print(stdout, terminal_columns());
+                }
+                continue;
+            }
+            if (key == KEY_ESCAPE && help_visible) {
+                help_visible = false;
+                continue;
+            }
+            if (help_visible && key != KEY_QUIT) {
+                /* Help is modal: selection keys stay hidden. */
+                continue;
+            }
+            if (key == KEY_ESCAPE) {
+                continue;
+            }
+            if (key == KEY_QUIT) {
+                return NULL;
+            }
+            if (key == KEY_ENTER) {
+                return &list->entries[selected];
+            }
+            selected = interfaces_next(list, selected, key == KEY_UP);
         }
-        do {
-            key = terminal_poll(terminal, 100);
-        } while (key != KEY_UP && key != KEY_DOWN && key != KEY_ENTER && key != KEY_QUIT && key != KEY_HELP);
-        if (key == KEY_HELP) {
-            unsigned rows, columns;
-            terminal_screen_size(&rows, &columns);
-            (void)rows;
-            help_print(stdout, columns);
-            continue;
-        }
-        if (key == KEY_QUIT) {
-            return NULL;
-        }
-        if (key == KEY_ENTER) {
-            return &list->entries[selected];
-        }
-        selected = interfaces_next(list, selected, key == KEY_UP);
     }
 }
 
@@ -114,13 +131,10 @@ static bool live_draw(ActiveView *active)
     fputs("Local view: ", stdout);
     interface_print(stdout, active->selection,
                     (size_t)(active->selection - active->interfaces->entries) + 1);
-    {
-        char bar[160];
-        help_fit_line(help_key_bar(HELP_VIEW_LIVE), bar, sizeof bar, width);
-        printf("\n%s\n", bar);
-    }
+    putchar('\n');
     if (active->help_visible) {
         help_print(stdout, width);
+        help_key_bar_print(stdout, HELP_VIEW_LIVE, width);
         active->last_draw = terminal_now_ms();
         active->dirty = false;
         if (fflush(stdout) != 0) {
@@ -157,6 +171,7 @@ static bool live_draw(ActiveView *active)
         }
         printf("Matched %zu of %zu recent rows.\n", matched, active->rows.count);
     }
+    help_key_bar_print(stdout, HELP_VIEW_LIVE, width);
     active->last_draw = terminal_now_ms();
     active->dirty = false;
     if (fflush(stdout) != 0) {
@@ -174,6 +189,12 @@ static bool live_input(ActiveView *active, unsigned timeout)
         return false;
     }
     changed = false;
+    if (active->help_visible && key != KEY_HELP && key != KEY_ESCAPE) {
+        /* Help is modal: save, bandwidth, sort, filter, and pause keys
+           stay hidden behind the overlay and must not change state.
+           Q already returned above, so quit still works. */
+        return true;
+    }
     if (key == KEY_HELP && !active->editor.open) {
         active->help_visible = !active->help_visible;
         changed = true;

@@ -22,7 +22,8 @@ int main(void)
     CHECK(terminal_feed(&keys, 'B') == KEY_BANDWIDTH);
     CHECK(terminal_feed(&keys, 's') == KEY_SORT_ORDER);
     CHECK(terminal_feed(&keys, 'y') == KEY_YES);
-    CHECK(terminal_feed(&keys, 'n') == KEY_QUIT);
+    CHECK(terminal_feed(&keys, 'n') == KEY_QUIT && keys.character == 'n');
+    CHECK(terminal_feed(&keys, 'p') == KEY_TEXT && keys.character == 'p');
     CHECK(terminal_feed(&keys, 'q') == KEY_QUIT);
     CHECK(terminal_feed(&keys, 3) == KEY_QUIT);
     CHECK(terminal_feed(&keys, '?') == KEY_HELP);
@@ -52,5 +53,7 @@ int main(void)
     CHECK(terminal_feed(&keys, 3) == KEY_QUIT);
     CHECK(terminal_feed(&keys, 0x90u) == KEY_NONE);
     CHECK(terminal_feed(&keys, '\r') == KEY_ENTER);
+    /* Actual width is 0 for a pipe, never an invented 80 here. */
+    CHECK(terminal_columns() != 1u);
     return 0;
 }

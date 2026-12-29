@@ -13,4 +13,5 @@ Keep each PR focused, reviewable and covered by tests. Use synthetic capture fix
 | WT-007 | Save and open Wireshark-readable .pcap files |
 | WT-008 | Top bandwidth users (done, #7) |
 | WT-009 | Beginner-friendly TUI polish, help, and onboarding (explicit --intro, ? help screen, per-view key bars) |
-| WT-010 | Release v1.0.0 |
+| WT-010 | Release v1.0.0 (held for Clanker re-audit after WT-011) |
+| WT-011 | Corrective UI: modal help overlay, fitted bottom key bars, detail width, synthetic-terminal tests |

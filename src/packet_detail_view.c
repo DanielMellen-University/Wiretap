@@ -48,7 +48,8 @@ bool detail_view_key(DetailView *view, TerminalKey key, unsigned char character)
 {
     PacketDetail detail;
     if (view->capture->count == 0) {
-        if (key == KEY_QUIT || key == KEY_ENTER) {
+        if ((key == KEY_QUIT && character != 'n' && character != 'N') ||
+            key == KEY_ENTER) {
             view->quit = true;
         }
         return false;
@@ -60,6 +61,16 @@ bool detail_view_key(DetailView *view, TerminalKey key, unsigned char character)
     }
     if (key == KEY_ESCAPE && view->help_visible) {
         view->help_visible = false;
+        return true;
+    }
+    if (view->help_visible &&
+        (key != KEY_QUIT || character == 'n' || character == 'N')) {
+        /* Help is modal: field, packet, and scroll keys stay hidden
+           behind the overlay and must not change state. */
+        return false;
+    }
+    if (key == KEY_QUIT && (character == 'n' || character == 'N')) {
+        move_packet(view, true);
         return true;
     }
     if (key == KEY_QUIT || key == KEY_ESCAPE) {
@@ -117,37 +128,51 @@ bool detail_view_key(DetailView *view, TerminalKey key, unsigned char character)
     return false;
 }
 
-void detail_view_draw(FILE *out, const DetailView *view, bool ansi)
+void detail_view_draw_width(FILE *out, const DetailView *view, bool ansi, unsigned width)
 {
     DetailRenderOptions options;
     PacketDetail detail;
     if (view->capture->count == 0) {
         fputs("Packet detail view\nThis capture contains no packets.\n", out);
+        help_key_bar_print(out, HELP_VIEW_DETAIL, width);
         return;
     }
     detail = current_detail(view);
-    fprintf(out, "Packet detail view | packet %zu of %zu\n%s\n",
-           view->packet + 1u, view->capture->count,
-           help_key_bar(HELP_VIEW_DETAIL));
+    {
+        char title[96];
+        char fitted[160];
+        snprintf(title, sizeof title, "Packet detail view | packet %zu of %zu",
+                 view->packet + 1u, view->capture->count);
+        help_fit_line(title, fitted, sizeof fitted, width);
+        fprintf(out, "%s\n", fitted);
+    }
     if (view->help_visible) {
-        help_print(out, 0);
+        help_print(out, width);
+        help_key_bar_print(out, HELP_VIEW_DETAIL, width);
         return;
     }
     options.number = (uint64_t)view->packet + 1u;
     options.selected_field = view->field;
     options.ansi = ansi;
     options.max_byte_lines = 0;
+    options.width = width;
     packet_detail_render(out, &detail, &options);
     if (view->capture->limited) {
         fputs("Note: only the first part of this capture was loaded.\n", out);
     }
+    help_key_bar_print(out, HELP_VIEW_DETAIL, width);
+}
+
+void detail_view_draw(FILE *out, const DetailView *view, bool ansi)
+{
+    detail_view_draw_width(out, view, ansi, terminal_columns());
 }
 
 int packet_detail_view_run(const char *path, size_t packet, size_t field)
 {
     DetailCapture capture;
     DetailView view;
-    Terminal terminal;
+    Terminal terminal = {0};
     const char *error = packet_detail_load(path, &capture);
     if (error != NULL) {
         fprintf(stderr, "Wiretap: %s\n", error);
@@ -169,7 +194,7 @@ int packet_detail_view_run(const char *path, size_t packet, size_t field)
     while (!view.quit) {
         TerminalKey key;
         (void)terminal_screen_clear(&terminal);
-        detail_view_draw(stdout, &view, true);
+        detail_view_draw_width(stdout, &view, true, terminal_columns());
         if (fflush(stdout) != 0) {
             break;
         }

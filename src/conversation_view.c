@@ -74,7 +74,6 @@ static bool draw_records(const Terminal *terminal, const ConversationFile *index
     unsigned rows, columns;
     size_t width, first;
     terminal_screen_size(&rows, &columns);
-    (void)columns;
     width = visible_rows(rows);
     first = page_start(cursor, width);
     if (!terminal_screen_clear(terminal)) {
@@ -82,12 +81,12 @@ static bool draw_records(const Terminal *terminal, const ConversationFile *index
     }
     printf("Saved packet conversations | %" PRIu32 " scanned%s\n",
            index->scanned, index->limited ? " (scan limit)" : "");
-    puts(help_key_bar(HELP_VIEW_CONVERSATION));
     conversation_endpoints(stdout, &index->events[cursor].key);
     for (size_t i = first; i < index->count && i - first < width; ++i) {
         fputs(i == cursor ? "> " : "  ", stdout);
         conversation_row(stdout, &index->events[i], index->nanoseconds);
     }
+    help_key_bar_print(stdout, HELP_VIEW_CONVERSATION, columns);
     return fflush(stdout) == 0;
 }
 
@@ -114,7 +113,6 @@ static bool draw_group(const Terminal *terminal, ConversationFile *index,
     }
     printf("Following conversation | %zu packets%s\n",
            count, index->limited ? " (scan limit)" : "");
-    puts(help_key_bar(HELP_VIEW_CONVERSATION_GROUP));
     if (show_text && !have_previews) {
         puts("Saved text unavailable: the file could not be reread or its records changed.");
     }
@@ -131,6 +129,7 @@ static bool draw_group(const Terminal *terminal, ConversationFile *index,
             printf("    %.*s\n", (int)available, previews[offset].line);
         }
     }
+    help_key_bar_print(stdout, HELP_VIEW_CONVERSATION_GROUP, columns);
     return fflush(stdout) == 0;
 }
 
@@ -143,7 +142,7 @@ static bool draw_help(const Terminal *terminal)
         return false;
     }
     help_print(stdout, columns);
-    puts(help_key_bar(HELP_VIEW_CONVERSATION));
+    help_key_bar_print(stdout, HELP_VIEW_CONVERSATION, columns);
     return fflush(stdout) == 0;
 }
 
@@ -200,6 +199,11 @@ int conversation_view_select(const char *path)
         }
         if (key == KEY_ESCAPE && show_help) {
             show_help = false;
+            continue;
+        }
+        if (show_help && key != KEY_QUIT) {
+            /* Help is modal: cursor, follow, and saved-text keys stay
+               hidden behind the overlay and must not change state. */
             continue;
         }
         if (key == KEY_QUIT || (key == KEY_ESCAPE && group_count == 0)) {

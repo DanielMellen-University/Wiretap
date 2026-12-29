@@ -50,6 +50,13 @@ const char *help_key_bar(HelpView view)
     return "? Help   Q Quit";
 }
 
+void help_key_bar_print(FILE *out, HelpView view, unsigned width)
+{
+    char bar[160];
+    help_fit_line(help_key_bar(view), bar, sizeof bar, width);
+    fprintf(out, "%s\n", bar);
+}
+
 size_t help_ascii_fallback(const char *input, char *output, size_t capacity)
 {
     size_t written = 0;
@@ -178,7 +185,7 @@ void help_print(FILE *out, unsigned width)
         "Live view: / filters rows by protocol, address, or port. B shows bandwidth totals, S sorts them, W asks to save the session when the view closes, Space pauses, Esc goes back or clears the filter, Q quits.",
         "Conversations: Up and Down select a packet, Enter follows its conversation, Space shows limited saved text, Esc returns, Q quits.",
         "Packet detail: Up and Down select a field, n and p or Space move between packets, Q quits.",
-        "In every view, ? shows this help and Q quits.",
+        "In every view, ? shows this help and Q quits. While help is open, other keys are paused: press ? or Esc to return first.",
         "",
         "Words you will see",
     };
