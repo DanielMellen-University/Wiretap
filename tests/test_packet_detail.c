@@ -233,6 +233,67 @@ static void test_view_keys(void)
     CHECK(view.quit);
 }
 
+static void test_narrow_width(void)
+{
+    DetailCapture capture;
+    DetailView view;
+    DetailPacket packets[1];
+    FILE *out;
+    char *text;
+    size_t column = 0;
+    const char *bar;
+    packets[0].data = (uint8_t *)tcp_syn;
+    packets[0].captured = sizeof tcp_syn;
+    packets[0].original = sizeof tcp_syn;
+    capture.packets = packets;
+    capture.count = 1;
+    capture.linktype = 1;
+    capture.limited = false;
+    detail_view_init(&view, &capture, 0, 1);
+    out = tmpfile();
+    CHECK(out != NULL);
+    if (out == NULL) {
+        return;
+    }
+    detail_view_draw_width(out, &view, false, 38);
+    text = slurp(out);
+    for (size_t i = 0; text[i] != '\0'; ++i) {
+        if (text[i] == '\n') {
+            column = 0;
+        } else {
+            ++column;
+            CHECK(column <= 38);
+        }
+    }
+    /* Key bar is the last line, fitted to the narrow width. */
+    bar = strstr(text, "Up/Down select field");
+    CHECK(bar != NULL);
+    CHECK(strchr(bar, '\n') != NULL);
+    CHECK(strchr(bar, '\n')[1] == '\0');
+    expect_contains(text, "Raw bytes");
+    free(text);
+    /* Help overlay at narrow width also fits, bar last. */
+    view.help_visible = true;
+    out = tmpfile();
+    CHECK(out != NULL);
+    if (out == NULL) {
+        return;
+    }
+    detail_view_draw_width(out, &view, false, 40);
+    text = slurp(out);
+    column = 0;
+    for (size_t i = 0; text[i] != '\0'; ++i) {
+        if (text[i] == '\n') {
+            column = 0;
+        } else {
+            ++column;
+            CHECK(column <= 40);
+        }
+    }
+    expect_contains(text, "Wiretap help");
+    free(text);
+}
+
 int main(void)
 {
     test_tcp();
@@ -242,6 +303,7 @@ int main(void)
     test_every_prefix();
     test_raw_and_unknown();
     test_view_keys();
+    test_narrow_width();
     if (failures != 0) {
         fprintf(stderr, "%d packet detail checks failed\n", failures);
         return 1;
