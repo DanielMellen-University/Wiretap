@@ -41,6 +41,10 @@ bool terminal_screen_start(Terminal *terminal);
 bool terminal_screen_clear(const Terminal *terminal);
 void terminal_screen_stop(Terminal *terminal);
 void terminal_screen_size(unsigned *rows, unsigned *columns);
+/* Actual terminal width in columns, or 0 when it cannot be known.
+   Unlike terminal_screen_size this never invents an 80-column default,
+   so width-aware views can tell a real narrow terminal from a pipe. */
+unsigned terminal_columns(void);
 uint64_t terminal_now_ms(void);
 TerminalKey terminal_poll(Terminal *terminal, unsigned milliseconds);
 

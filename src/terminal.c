@@ -149,6 +149,15 @@ void terminal_screen_size(unsigned *rows, unsigned *columns)
     *columns = known && size.ws_col != 0 ? (unsigned)size.ws_col : 80u;
 }
 
+unsigned terminal_columns(void)
+{
+    struct winsize size = {0};
+    if (ioctl(STDOUT_FILENO, TIOCGWINSZ, &size) != 0 || size.ws_col == 0) {
+        return 0;
+    }
+    return (unsigned)size.ws_col;
+}
+
 uint64_t terminal_now_ms(void)
 {
     struct timespec now;
@@ -263,6 +272,15 @@ void terminal_screen_size(unsigned *rows, unsigned *columns)
         *rows = 24;
         *columns = 80;
     }
+}
+
+unsigned terminal_columns(void)
+{
+    CONSOLE_SCREEN_BUFFER_INFO size;
+    if (GetConsoleScreenBufferInfo(GetStdHandle(STD_OUTPUT_HANDLE), &size) == 0) {
+        return 0;
+    }
+    return (unsigned)(size.srWindow.Right - size.srWindow.Left + 1);
 }
 
 uint64_t terminal_now_ms(void)
