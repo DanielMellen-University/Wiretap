@@ -1,5 +1,4 @@
 Packet detail view | packet 1 of 1
-Up/Down select field   n/p or Space next/previous packet   ? Help   Q Quit
 Packet 1 detail
 Captured 54 bytes, wire length 54 bytes, link type 1
 Complete: all bytes on the wire were captured.
@@ -63,3 +62,4 @@ Raw bytes (54 captured):
 0010   00 28 1c 46 40 00 40 06  b1 e6 c0 a8 00 01 c0 a8  |.(.F@.@.........|
 0020   00 02 30 39 00 50 00 00  00 01 00 00 00 00 50 02  |..09.P........P.|
 0030   20 00 00 00 00 00                                 | .....|
+Up/Down select field   n/p or Space next/previous packet   ? Help   Q Quit
