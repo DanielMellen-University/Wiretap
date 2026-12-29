@@ -74,6 +74,7 @@ int main(void)
         CHECK(contains(buffer, "never elevates itself"));
         CHECK(contains(buffer, "IP address:"));
         CHECK(contains(buffer, "Press ? in any view"));
+        CHECK(contains(buffer, "other keys are paused"));
     }
     /* ASCII fallback and narrow-terminal fitting. */
     {

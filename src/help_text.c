@@ -185,7 +185,7 @@ void help_print(FILE *out, unsigned width)
         "Live view: / filters rows by protocol, address, or port. B shows bandwidth totals, S sorts them, W asks to save the session when the view closes, Space pauses, Esc goes back or clears the filter, Q quits.",
         "Conversations: Up and Down select a packet, Enter follows its conversation, Space shows limited saved text, Esc returns, Q quits.",
         "Packet detail: Up and Down select a field, n and p or Space move between packets, Q quits.",
-        "In every view, ? shows this help and Q quits.",
+        "In every view, ? shows this help and Q quits. While help is open, other keys are paused: press ? or Esc to return first.",
         "",
         "Words you will see",
     };
