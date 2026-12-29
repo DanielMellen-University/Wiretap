@@ -113,7 +113,6 @@ static bool draw_group(const Terminal *terminal, ConversationFile *index,
     }
     printf("Following conversation | %zu packets%s\n",
            count, index->limited ? " (scan limit)" : "");
-    puts(help_key_bar(HELP_VIEW_CONVERSATION_GROUP));
     if (show_text && !have_previews) {
         puts("Saved text unavailable: the file could not be reread or its records changed.");
     }
@@ -130,6 +129,7 @@ static bool draw_group(const Terminal *terminal, ConversationFile *index,
             printf("    %.*s\n", (int)available, previews[offset].line);
         }
     }
+    help_key_bar_print(stdout, HELP_VIEW_CONVERSATION_GROUP, columns);
     return fflush(stdout) == 0;
 }
 
@@ -142,7 +142,7 @@ static bool draw_help(const Terminal *terminal)
         return false;
     }
     help_print(stdout, columns);
-    puts(help_key_bar(HELP_VIEW_CONVERSATION));
+    help_key_bar_print(stdout, HELP_VIEW_CONVERSATION, columns);
     return fflush(stdout) == 0;
 }
 
