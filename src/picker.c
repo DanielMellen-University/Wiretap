@@ -131,13 +131,10 @@ static bool live_draw(ActiveView *active)
     fputs("Local view: ", stdout);
     interface_print(stdout, active->selection,
                     (size_t)(active->selection - active->interfaces->entries) + 1);
-    {
-        char bar[160];
-        help_fit_line(help_key_bar(HELP_VIEW_LIVE), bar, sizeof bar, width);
-        printf("\n%s\n", bar);
-    }
+    putchar('\n');
     if (active->help_visible) {
         help_print(stdout, width);
+        help_key_bar_print(stdout, HELP_VIEW_LIVE, width);
         active->last_draw = terminal_now_ms();
         active->dirty = false;
         if (fflush(stdout) != 0) {
@@ -174,6 +171,7 @@ static bool live_draw(ActiveView *active)
         }
         printf("Matched %zu of %zu recent rows.\n", matched, active->rows.count);
     }
+    help_key_bar_print(stdout, HELP_VIEW_LIVE, width);
     active->last_draw = terminal_now_ms();
     active->dirty = false;
     if (fflush(stdout) != 0) {
