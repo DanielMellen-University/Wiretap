@@ -166,7 +166,7 @@ int packet_detail_view_run(const char *path, size_t packet, size_t field)
 {
     DetailCapture capture;
     DetailView view;
-    Terminal terminal;
+    Terminal terminal = {0};
     const char *error = packet_detail_load(path, &capture);
     if (error != NULL) {
         fprintf(stderr, "Wiretap: %s\n", error);
