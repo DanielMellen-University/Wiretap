@@ -2,6 +2,7 @@
 #include "packet_detail_file.h"
 #include "packet_detail_render.h"
 #include "packet_detail_view.h"
+#include "terminal.h"
 
 #include <stdio.h>
 #include <string.h>
@@ -66,6 +67,7 @@ int packet_detail_command(int argc, char **argv)
         options.selected_field = (size_t)field;
         options.ansi = false;
         options.max_byte_lines = 0;
+        options.width = terminal_columns();
         packet_detail_render(stdout, &detail, &options);
     }
     packet_detail_free(&capture);

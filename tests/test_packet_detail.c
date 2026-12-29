@@ -32,6 +32,7 @@ static char *render(const uint8_t *data, size_t captured, size_t original, uint3
     options.selected_field = field;
     options.ansi = false;
     options.max_byte_lines = 0;
+    options.width = 0;
     if (out == NULL) {
         return NULL;
     }
