@@ -188,7 +188,7 @@ int packet_detail_view_run(const char *path, size_t packet, size_t field)
     while (!view.quit) {
         TerminalKey key;
         (void)terminal_screen_clear(&terminal);
-        detail_view_draw(stdout, &view, true);
+        detail_view_draw_width(stdout, &view, true, terminal_columns());
         if (fflush(stdout) != 0) {
             break;
         }
