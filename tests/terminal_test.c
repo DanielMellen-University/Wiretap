@@ -52,5 +52,7 @@ int main(void)
     CHECK(terminal_feed(&keys, 3) == KEY_QUIT);
     CHECK(terminal_feed(&keys, 0x90u) == KEY_NONE);
     CHECK(terminal_feed(&keys, '\r') == KEY_ENTER);
+    /* Actual width is 0 for a pipe, never an invented 80 here. */
+    CHECK(terminal_columns() != 1u);
     return 0;
 }
