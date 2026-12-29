@@ -202,6 +202,11 @@ int conversation_view_select(const char *path)
             show_help = false;
             continue;
         }
+        if (show_help && key != KEY_QUIT) {
+            /* Help is modal: cursor, follow, and saved-text keys stay
+               hidden behind the overlay and must not change state. */
+            continue;
+        }
         if (key == KEY_QUIT || (key == KEY_ESCAPE && group_count == 0)) {
             goto done;
         }
