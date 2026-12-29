@@ -11,6 +11,9 @@ typedef struct {
     /* Mark highlighted bytes with ANSI reverse video as well as brackets. */
     bool ansi;
     size_t max_byte_lines;
+    /* Actual terminal width in columns; 0 means no fitting. Narrow
+       widths wrap field lines and shorten hex rows to fit. */
+    unsigned width;
 } DetailRenderOptions;
 
 /* Write the layer list, field explanations, and highlighted hex/ASCII dump. */
