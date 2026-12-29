@@ -62,6 +62,11 @@ bool detail_view_key(DetailView *view, TerminalKey key, unsigned char character)
         view->help_visible = false;
         return true;
     }
+    if (view->help_visible && key != KEY_QUIT) {
+        /* Help is modal: field, packet, and scroll keys stay hidden
+           behind the overlay and must not change state. */
+        return false;
+    }
     if (key == KEY_QUIT || key == KEY_ESCAPE) {
         view->quit = true;
         return false;
