@@ -206,6 +206,29 @@ static void test_view_keys(void)
         expect_contains(text, "VLAN tag");
         free(text);
     }
+    /* Help overlay is modal: hidden keys change nothing. */
+    CHECK(detail_view_key(&view, KEY_HELP, 0));
+    CHECK(view.help_visible);
+    {
+        size_t packet_before = view.packet;
+        size_t field_before = view.field;
+        size_t scroll_before = view.scroll;
+        CHECK(!detail_view_key(&view, KEY_DOWN, 0));
+        CHECK(!detail_view_key(&view, KEY_UP, 0));
+        CHECK(!detail_view_key(&view, KEY_SPACE, 0));
+        CHECK(!detail_view_key(&view, KEY_ENTER, 0));
+        CHECK(!detail_view_key(&view, KEY_TEXT, 'n'));
+        CHECK(!detail_view_key(&view, KEY_TEXT, 'p'));
+        CHECK(!detail_view_key(&view, KEY_TEXT, 'j'));
+        CHECK(!detail_view_key(&view, KEY_TEXT, ']'));
+        CHECK(view.packet == packet_before);
+        CHECK(view.field == field_before);
+        CHECK(view.scroll == scroll_before);
+        CHECK(!view.quit);
+    }
+    CHECK(detail_view_key(&view, KEY_ESCAPE, 0));
+    CHECK(!view.help_visible);
+    CHECK(detail_view_key(&view, KEY_DOWN, 0) || view.field != 0);
     (void)detail_view_key(&view, KEY_QUIT, 0);
     CHECK(view.quit);
 }
