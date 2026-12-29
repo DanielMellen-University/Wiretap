@@ -174,6 +174,12 @@ static bool live_input(ActiveView *active, unsigned timeout)
         return false;
     }
     changed = false;
+    if (active->help_visible && key != KEY_HELP && key != KEY_ESCAPE) {
+        /* Help is modal: save, bandwidth, sort, filter, and pause keys
+           stay hidden behind the overlay and must not change state.
+           Q already returned above, so quit still works. */
+        return true;
+    }
     if (key == KEY_HELP && !active->editor.open) {
         active->help_visible = !active->help_visible;
         changed = true;
