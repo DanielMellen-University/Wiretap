@@ -35,6 +35,28 @@ int main(void)
     }
     CHECK(contains(help_key_bar(HELP_VIEW_LIVE), "/ Filter"));
     CHECK(contains(help_key_bar(HELP_VIEW_DETAIL), "select field"));
+    /* Fitted bottom bar: full text wide, cut with dots narrow. */
+    {
+        char buffer[512];
+        FILE *tmp = tmpfile();
+        CHECK(tmp != NULL);
+        help_key_bar_print(tmp, HELP_VIEW_LIVE, 120);
+        help_key_bar_print(tmp, HELP_VIEW_LIVE, 38);
+        help_key_bar_print(tmp, HELP_VIEW_DETAIL, 24);
+        CHECK(fseek(tmp, 0, SEEK_SET) == 0);
+        size_t got = fread(buffer, 1, sizeof buffer - 1, tmp);
+        buffer[got] = '\0';
+        fclose(tmp);
+        CHECK(contains(buffer, "W Save"));
+        CHECK(contains(buffer, "...\n"));
+        size_t column = 0;
+        int line = 0;
+        for (size_t i = 0; buffer[i] != '\0'; ++i) {
+            if (buffer[i] == '\n') { ++line; column = 0; }
+            else { ++column; if (line == 1) CHECK(column <= 38); if (line == 2) CHECK(column <= 24); }
+        }
+        CHECK(line == 3);
+    }
     /* Intro and permissions explain the no-admin saved-file path. */
     {
         char buffer[8192];
