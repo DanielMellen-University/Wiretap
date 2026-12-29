@@ -74,7 +74,6 @@ static bool draw_records(const Terminal *terminal, const ConversationFile *index
     unsigned rows, columns;
     size_t width, first;
     terminal_screen_size(&rows, &columns);
-    (void)columns;
     width = visible_rows(rows);
     first = page_start(cursor, width);
     if (!terminal_screen_clear(terminal)) {
@@ -82,12 +81,12 @@ static bool draw_records(const Terminal *terminal, const ConversationFile *index
     }
     printf("Saved packet conversations | %" PRIu32 " scanned%s\n",
            index->scanned, index->limited ? " (scan limit)" : "");
-    puts(help_key_bar(HELP_VIEW_CONVERSATION));
     conversation_endpoints(stdout, &index->events[cursor].key);
     for (size_t i = first; i < index->count && i - first < width; ++i) {
         fputs(i == cursor ? "> " : "  ", stdout);
         conversation_row(stdout, &index->events[i], index->nanoseconds);
     }
+    help_key_bar_print(stdout, HELP_VIEW_CONVERSATION, columns);
     return fflush(stdout) == 0;
 }
 
