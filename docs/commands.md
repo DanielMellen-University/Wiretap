@@ -25,4 +25,7 @@ Saved-file modes never open a network interface. Local modes ask for confirmatio
 
 In every interactive view, `?` opens the help screen (views, keys, and
 a short glossary: IP address, port, protocol, packet, PCAP file,
-interface) and the bottom key bar lists the keys that work there.
+interface) and the bottom key bar lists the keys that work there. The
+key bar sits at the bottom and is fitted to the terminal width. While
+help is open it is modal: save, selection, and other view keys do not
+act until you press `?` or Esc to return (Q still quits).
