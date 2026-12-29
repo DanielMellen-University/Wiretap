@@ -59,7 +59,7 @@ int main(void)
     }
     /* Intro and permissions explain the no-admin saved-file path. */
     {
-        char buffer[8192];
+        char buffer[16384];
         FILE *tmp = tmpfile();
         CHECK(tmp != NULL);
         intro_print(tmp, 80);
@@ -74,7 +74,7 @@ int main(void)
         CHECK(contains(buffer, "never elevates itself"));
         CHECK(contains(buffer, "IP address:"));
         CHECK(contains(buffer, "Press ? in any view"));
-        CHECK(contains(buffer, "other keys are paused"));
+        CHECK(contains(buffer, "While help is open"));
     }
     /* ASCII fallback and narrow-terminal fitting. */
     {
