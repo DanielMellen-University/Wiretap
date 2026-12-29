@@ -152,12 +152,18 @@ void packet_detail_render_hex(FILE *out, const PacketDetail *detail, const Detai
         end = field->offset + field->length;
         highlight = field->length != 0;
     }
-    fprintf(out, "\nRaw bytes (%zu captured):\n", detail->captured);
+    emit_line(out, options->width, "");
+    emitf(out, options->width, "Raw bytes (%zu captured):", detail->captured);
     if (detail->captured == 0) {
         fputs("(no bytes captured)\n", out);
     }
-    for (size_t row = 0; row < detail->captured; row += 16u) {
-        size_t count = detail->captured - row < 16u ? detail->captured - row : 16u;
+    /* Narrow terminals get fewer bytes per hex row so the dump fits
+       instead of wrapping mid-row: 16 wide, 8 medium, 4 narrow. */
+    {
+    size_t per_row = options->width == 0 || options->width >= 76u ? 16u
+        : options->width >= 44u ? 8u : 4u;
+    for (size_t row = 0; row < detail->captured; row += per_row) {
+        size_t count = detail->captured - row < per_row ? detail->captured - row : per_row;
         if (options->max_byte_lines != 0 && lines == options->max_byte_lines) {
             fprintf(out, "... %zu more bytes not shown\n", detail->captured - row);
             break;
@@ -169,7 +175,7 @@ void packet_detail_render_hex(FILE *out, const PacketDetail *detail, const Detai
         } else {
             fputc(' ', out);
         }
-        for (size_t i = 0; i < 16u; ++i) {
+        for (size_t i = 0; i < per_row; ++i) {
             size_t at = row + i;
             bool on = highlight && at >= start && at < end;
             if (i == 8u) {
@@ -186,7 +192,7 @@ void packet_detail_render_hex(FILE *out, const PacketDetail *detail, const Detai
                     fputs("\033[0m", out);
                 }
             }
-            if (highlight && at + 1u == start && i + 1u < 16u) {
+            if (highlight && at + 1u == start && i + 1u < per_row) {
                 fputc('[', out);
             } else if (highlight && at + 1u == end) {
                 fputc(']', out);
@@ -215,8 +221,10 @@ void packet_detail_render_hex(FILE *out, const PacketDetail *detail, const Detai
         }
         fputs("|\n", out);
     }
+    }
     if (detail->truncated) {
-        fprintf(out, "----  capture cut here: %zu bytes captured, %zu bytes on the wire, %zu bytes missing ----\n",
-                detail->captured, detail->original, detail->original - detail->captured);
+        emitf(out, options->width,
+              "----  capture cut here: %zu bytes captured, %zu bytes on the wire, %zu bytes missing ----",
+              detail->captured, detail->original, detail->original - detail->captured);
     }
 }
