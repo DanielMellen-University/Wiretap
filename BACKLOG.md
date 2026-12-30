@@ -15,4 +15,4 @@ Keep each PR focused, reviewable and covered by tests. Use synthetic capture fix
 | WT-009 | Beginner-friendly TUI polish, help, and onboarding (explicit --intro, ? help screen, per-view key bars) |
 | WT-010 | Release v1.0.0 (held until WT-012 passes review and CI) |
 | WT-011 | Corrective UI: modal help overlay, fitted bottom key bars, detail width, synthetic-terminal tests (done, #15) |
-| WT-012 | Correct detail-view quit handling, narrow-terminal layouts, and synthetic-terminal coverage |
+| WT-012 | Correct detail-view quit handling, narrow-terminal layouts, and synthetic-terminal coverage (done, #16) |
