@@ -47,9 +47,13 @@ static void move_packet(DetailView *view, bool forward)
 bool detail_view_key(DetailView *view, TerminalKey key, unsigned char character)
 {
     PacketDetail detail;
+    /* The terminal's generic n/N means decline elsewhere; only this
+       view interprets an actual typed n/N as packet navigation. */
+    if (key == KEY_QUIT && (character == 'n' || character == 'N')) {
+        key = KEY_TEXT;
+    }
     if (view->capture->count == 0) {
-        if ((key == KEY_QUIT && character != 'n' && character != 'N') ||
-            key == KEY_ENTER) {
+        if (key == KEY_QUIT || key == KEY_ENTER) {
             view->quit = true;
         }
         return false;
@@ -63,15 +67,10 @@ bool detail_view_key(DetailView *view, TerminalKey key, unsigned char character)
         view->help_visible = false;
         return true;
     }
-    if (view->help_visible &&
-        (key != KEY_QUIT || character == 'n' || character == 'N')) {
+    if (view->help_visible && key != KEY_QUIT) {
         /* Help is modal: field, packet, and scroll keys stay hidden
            behind the overlay and must not change state. */
         return false;
-    }
-    if (key == KEY_QUIT && (character == 'n' || character == 'N')) {
-        move_packet(view, true);
-        return true;
     }
     if (key == KEY_QUIT || key == KEY_ESCAPE) {
         view->quit = true;

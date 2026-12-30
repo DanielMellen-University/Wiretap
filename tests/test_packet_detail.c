@@ -234,6 +234,20 @@ static void test_view_keys(void)
     CHECK(view.quit);
 }
 
+static void test_empty_view_quit(void)
+{
+    DetailCapture capture = {0};
+    DetailView view;
+    TerminalKeys keys = {0};
+    detail_view_init(&view, &capture, 0, 0);
+    TerminalKey key = terminal_feed(&keys, 'N');
+    CHECK(!detail_view_key(&view, key, keys.character));
+    CHECK(!view.quit);
+    key = terminal_feed(&keys, 4);
+    CHECK(!detail_view_key(&view, key, keys.character));
+    CHECK(view.quit);
+}
+
 static void test_narrow_width(void)
 {
     DetailCapture capture;
@@ -305,6 +319,7 @@ int main(void)
     test_raw_and_unknown();
     test_view_keys();
     test_narrow_width();
+    test_empty_view_quit();
     if (failures != 0) {
         fprintf(stderr, "%d packet detail checks failed\n", failures);
         return 1;
