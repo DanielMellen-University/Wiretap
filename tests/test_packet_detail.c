@@ -281,7 +281,9 @@ static void expect_line_width(const char *text, size_t width)
         return;
     }
     for (const char *at = text; *at != '\0'; ++at) {
-        if (*at == '\n') {
+        if (strncmp(at, "\033[7m", 4) == 0 || strncmp(at, "\033[0m", 4) == 0) {
+            at += 3; /* The renderer's zero-width reverse-video sequences. */
+        } else if (*at == '\n') {
             column = 0;
         } else if (++column > width) {
             fprintf(stderr, "visible column %zu exceeds width %zu\n", column, width);
@@ -397,6 +399,19 @@ static void test_byte_dump_notices(void)
     free(limited);
 }
 
+static void test_ansi_selected_tail(void)
+{
+    const uint8_t bytes[] = {0x41, 0x42, 0x43, 0x44, 0x45};
+    for (unsigned width = 20; width <= 25; ++width) {
+        char *text = render_hex(bytes, sizeof bytes, 4, 1, width, true, 0);
+        expect_line_width(text, width);
+        expect_contains(text, "[\033[7m45\033[0m]");
+        expect_contains(text, "[\033[7mE\033[0m]");
+        expect_missing(text, "\033[7m44");
+        free(text);
+    }
+}
+
 static void test_narrow_width(void)
 {
     DetailCapture capture;
@@ -475,6 +490,7 @@ int main(void)
     test_empty_notice_width();
     test_limited_notice_width();
     test_byte_dump_notices();
+    test_ansi_selected_tail();
     if (failures != 0) {
         fprintf(stderr, "%d packet detail checks failed\n", failures);
         return 1;
