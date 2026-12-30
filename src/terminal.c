@@ -3,12 +3,21 @@
 
 #include <stdio.h>
 
+/* n/N carries a character for the detail view; a non-text quit
+   must not inherit that character or a partial escape sequence. */
+static TerminalKey quit_without_character(TerminalKeys *keys)
+{
+    keys->escape = 0;
+    keys->character = 0;
+    return KEY_QUIT;
+}
+
 TerminalKey terminal_feed(TerminalKeys *keys, unsigned char byte)
 {
     unsigned previous = keys->escape;
     keys->escape = 0;
     if (byte == 3u || byte == 4u) {
-        return KEY_QUIT;
+        return quit_without_character(keys);
     }
     if (byte == 27u) {
         keys->escape = 1;
@@ -198,10 +207,10 @@ TerminalKey terminal_poll(Terminal *terminal, unsigned milliseconds)
             return KEY_NONE;
         }
         if (result < 0 || (input.revents & (POLLERR | POLLHUP | POLLNVAL)) != 0) {
-            return KEY_QUIT;
+            return quit_without_character(&terminal->keys);
         }
         if (read(STDIN_FILENO, &byte, 1) != 1) {
-            return KEY_QUIT;
+            return quit_without_character(&terminal->keys);
         }
         if (byte == 27u) {
             terminal->escape_started_ms = terminal_now_ms();
@@ -308,7 +317,7 @@ TerminalKey terminal_poll(Terminal *terminal, unsigned milliseconds)
         }
         if (wait != WAIT_OBJECT_0 ||
             ReadConsoleInputW(input, &event, 1, &count) == 0 || count != 1) {
-            return KEY_QUIT;
+            return quit_without_character(&terminal->keys);
         }
         if (event.EventType == KEY_EVENT && event.Event.KeyEvent.bKeyDown) {
             const KEY_EVENT_RECORD *key = &event.Event.KeyEvent;
@@ -323,9 +332,11 @@ TerminalKey terminal_poll(Terminal *terminal, unsigned milliseconds)
             if (key->wVirtualKeyCode == VK_DOWN) {
                 return KEY_DOWN;
             }
-            if (key->wVirtualKeyCode == 'C' &&
-                (modifiers & (LEFT_CTRL_PRESSED | RIGHT_CTRL_PRESSED)) != 0) {
-                return KEY_QUIT;
+            if ((key->wVirtualKeyCode == 'C' || key->wVirtualKeyCode == 'D') &&
+                (modifiers & (LEFT_CTRL_PRESSED | RIGHT_CTRL_PRESSED)) != 0 &&
+                (modifiers & (LEFT_ALT_PRESSED | RIGHT_ALT_PRESSED)) == 0) {
+                /* A console may report the virtual key without a control byte. */
+                return quit_without_character(&terminal->keys);
             }
             if (character > 0 && character < 128 &&
                 (modifiers & (LEFT_ALT_PRESSED | RIGHT_ALT_PRESSED)) == 0) {

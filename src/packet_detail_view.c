@@ -47,9 +47,13 @@ static void move_packet(DetailView *view, bool forward)
 bool detail_view_key(DetailView *view, TerminalKey key, unsigned char character)
 {
     PacketDetail detail;
+    /* The terminal's generic n/N means decline elsewhere; only this
+       view interprets an actual typed n/N as packet navigation. */
+    if (key == KEY_QUIT && (character == 'n' || character == 'N')) {
+        key = KEY_TEXT;
+    }
     if (view->capture->count == 0) {
-        if ((key == KEY_QUIT && character != 'n' && character != 'N') ||
-            key == KEY_ENTER) {
+        if (key == KEY_QUIT || key == KEY_ENTER) {
             view->quit = true;
         }
         return false;
@@ -63,15 +67,10 @@ bool detail_view_key(DetailView *view, TerminalKey key, unsigned char character)
         view->help_visible = false;
         return true;
     }
-    if (view->help_visible &&
-        (key != KEY_QUIT || character == 'n' || character == 'N')) {
+    if (view->help_visible && key != KEY_QUIT) {
         /* Help is modal: field, packet, and scroll keys stay hidden
            behind the overlay and must not change state. */
         return false;
-    }
-    if (key == KEY_QUIT && (character == 'n' || character == 'N')) {
-        move_packet(view, true);
-        return true;
     }
     if (key == KEY_QUIT || key == KEY_ESCAPE) {
         view->quit = true;
@@ -133,7 +132,8 @@ void detail_view_draw_width(FILE *out, const DetailView *view, bool ansi, unsign
     DetailRenderOptions options;
     PacketDetail detail;
     if (view->capture->count == 0) {
-        fputs("Packet detail view\nThis capture contains no packets.\n", out);
+        packet_detail_render_line(out, width, "Packet detail view");
+        packet_detail_render_line(out, width, "This capture contains no packets.");
         help_key_bar_print(out, HELP_VIEW_DETAIL, width);
         return;
     }
@@ -158,7 +158,8 @@ void detail_view_draw_width(FILE *out, const DetailView *view, bool ansi, unsign
     options.width = width;
     packet_detail_render(out, &detail, &options);
     if (view->capture->limited) {
-        fputs("Note: only the first part of this capture was loaded.\n", out);
+        packet_detail_render_line(out, width,
+            "Note: only the first part of this capture was loaded.");
     }
     help_key_bar_print(out, HELP_VIEW_DETAIL, width);
 }

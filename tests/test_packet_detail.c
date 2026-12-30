@@ -234,6 +234,184 @@ static void test_view_keys(void)
     CHECK(view.quit);
 }
 
+static void test_empty_view_quit(void)
+{
+    DetailCapture capture = {0};
+    DetailView view;
+    TerminalKeys keys = {0};
+    detail_view_init(&view, &capture, 0, 0);
+    TerminalKey key = terminal_feed(&keys, 'N');
+    CHECK(!detail_view_key(&view, key, keys.character));
+    CHECK(!view.quit);
+    key = terminal_feed(&keys, 4);
+    CHECK(!detail_view_key(&view, key, keys.character));
+    CHECK(view.quit);
+}
+
+static char *render_hex(const uint8_t *data, size_t length, size_t field_start,
+                        size_t field_length, unsigned width, bool ansi, size_t max_lines)
+{
+    PacketDetail detail = {0};
+    DetailRenderOptions options = {0};
+    detail.data = data;
+    detail.captured = length;
+    detail.original = length;
+    if (field_length != 0) {
+        detail.field_count = 1;
+        detail.fields[0].offset = field_start;
+        detail.fields[0].length = field_length;
+        options.selected_field = 1;
+    }
+    options.width = width;
+    options.ansi = ansi;
+    options.max_byte_lines = max_lines;
+    FILE *out = tmpfile();
+    if (out == NULL) {
+        return NULL;
+    }
+    packet_detail_render_hex(out, &detail, &options);
+    return slurp(out);
+}
+
+static void expect_line_width(const char *text, size_t width)
+{
+    size_t column = 0;
+    CHECK(text != NULL);
+    if (text == NULL) {
+        return;
+    }
+    for (const char *at = text; *at != '\0'; ++at) {
+        if (strncmp(at, "\033[7m", 4) == 0 || strncmp(at, "\033[0m", 4) == 0) {
+            at += 3; /* The renderer's zero-width reverse-video sequences. */
+        } else if (*at == '\n') {
+            column = 0;
+        } else if (++column > width) {
+            fprintf(stderr, "visible column %zu exceeds width %zu\n", column, width);
+            ++failures;
+            return;
+        }
+    }
+}
+
+static void test_plain_hex_width(void)
+{
+    const uint8_t bytes[] = {0x41, 0x42, 0x43, 0x44, 0x45};
+    for (unsigned width = 20; width <= 25; ++width) {
+        char *text = render_hex(bytes, sizeof bytes, 0, 0, width, false, 0);
+        expect_line_width(text, width);
+        expect_contains(text, "0000   41 42");
+        expect_contains(text, "45");
+        free(text);
+    }
+}
+
+static void test_large_hex_offsets(void)
+{
+    const size_t length = 0x10004u;
+    uint8_t *bytes = malloc(length);
+    CHECK(bytes != NULL);
+    if (bytes == NULL) {
+        return;
+    }
+    memset(bytes, 'X', length);
+    bytes[length - 1u] = 'Z';
+    /* At 22 columns the width of a fourth offset digit versus a fifth
+       actually changes the number of slots on either side of the boundary. */
+    char *text = render_hex(bytes, length, 0, 0, 22, false, 0);
+    expect_line_width(text, 22);
+    expect_contains(text, "0000   58 58 58");
+    expect_contains(text, "10002   58 5a");
+    free(text);
+    free(bytes);
+}
+
+static void test_selected_hex_width(void)
+{
+    const uint8_t bytes[] = {0x41, 0x42, 0x43, 0x44, 0x45, 0x46, 0x47};
+    for (unsigned width = 20; width <= 25; ++width) {
+        char *text = render_hex(bytes, sizeof bytes, 1, 3, width, false, 0);
+        expect_line_width(text, width);
+        expect_contains(text, "[42");
+        expect_contains(text, "44]");
+        expect_contains(text, "[B");
+        expect_contains(text, "D]");
+        expect_contains(text, "47");
+        free(text);
+    }
+}
+
+static char *render_view_at_width(const DetailCapture *capture, unsigned width, bool help)
+{
+    DetailView view;
+    FILE *out = tmpfile();
+    if (out == NULL) {
+        return NULL;
+    }
+    detail_view_init(&view, capture, 0, 0);
+    view.help_visible = help;
+    detail_view_draw_width(out, &view, false, width);
+    return slurp(out);
+}
+
+static void test_empty_notice_width(void)
+{
+    DetailCapture capture = {0};
+    for (unsigned width = 20; width <= 25; ++width) {
+        char *text = render_view_at_width(&capture, width, false);
+        expect_line_width(text, width);
+        expect_contains(text, "This capture");
+        expect_contains(text, "packets.");
+        free(text);
+    }
+    char *plain = render_view_at_width(&capture, 0, false);
+    expect_contains(plain, "This capture contains no packets.\n");
+    free(plain);
+}
+
+static void test_limited_notice_width(void)
+{
+    DetailPacket packet = {(uint8_t *)tcp_syn, sizeof tcp_syn, sizeof tcp_syn};
+    DetailCapture capture = {&packet, 1, 1, true};
+    for (unsigned width = 20; width <= 25; ++width) {
+        char *text = render_view_at_width(&capture, width, false);
+        expect_line_width(text, width);
+        expect_contains(text, "Note: only the");
+        expect_contains(text, "loaded.");
+        free(text);
+    }
+    char *plain = render_view_at_width(&capture, 0, false);
+    expect_contains(plain, "Note: only the first part of this capture was loaded.\n");
+    free(plain);
+}
+
+static void test_byte_dump_notices(void)
+{
+    const uint8_t bytes[] = {0x41, 0x42, 0x43, 0x44, 0x45};
+    char *empty = render_hex(bytes, 0, 0, 0, 20, false, 0);
+    expect_line_width(empty, 20);
+    expect_contains(empty, "(no bytes captured)");
+    free(empty);
+    char *limited = render_hex(bytes, sizeof bytes, 0, 0, 20, false, 1);
+    expect_line_width(limited, 20);
+    expect_contains(limited, "... 3 more bytes");
+    expect_contains(limited, "not\n  shown");
+    expect_missing(limited, "0002");
+    free(limited);
+}
+
+static void test_ansi_selected_tail(void)
+{
+    const uint8_t bytes[] = {0x41, 0x42, 0x43, 0x44, 0x45};
+    for (unsigned width = 20; width <= 25; ++width) {
+        char *text = render_hex(bytes, sizeof bytes, 4, 1, width, true, 0);
+        expect_line_width(text, width);
+        expect_contains(text, "[\033[7m45\033[0m]");
+        expect_contains(text, "[\033[7mE\033[0m]");
+        expect_missing(text, "\033[7m44");
+        free(text);
+    }
+}
+
 static void test_narrow_width(void)
 {
     DetailCapture capture;
@@ -305,6 +483,14 @@ int main(void)
     test_raw_and_unknown();
     test_view_keys();
     test_narrow_width();
+    test_empty_view_quit();
+    test_plain_hex_width();
+    test_large_hex_offsets();
+    test_selected_hex_width();
+    test_empty_notice_width();
+    test_limited_notice_width();
+    test_byte_dump_notices();
+    test_ansi_selected_tail();
     if (failures != 0) {
         fprintf(stderr, "%d packet detail checks failed\n", failures);
         return 1;
