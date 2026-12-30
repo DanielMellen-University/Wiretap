@@ -366,6 +366,22 @@ static void test_empty_notice_width(void)
     free(plain);
 }
 
+static void test_limited_notice_width(void)
+{
+    DetailPacket packet = {(uint8_t *)tcp_syn, sizeof tcp_syn, sizeof tcp_syn};
+    DetailCapture capture = {&packet, 1, 1, true};
+    for (unsigned width = 20; width <= 25; ++width) {
+        char *text = render_view_at_width(&capture, width, false);
+        expect_line_width(text, width);
+        expect_contains(text, "Note: only the");
+        expect_contains(text, "loaded.");
+        free(text);
+    }
+    char *plain = render_view_at_width(&capture, 0, false);
+    expect_contains(plain, "Note: only the first part of this capture was loaded.\n");
+    free(plain);
+}
+
 static void test_narrow_width(void)
 {
     DetailCapture capture;
@@ -442,6 +458,7 @@ int main(void)
     test_large_hex_offsets();
     test_selected_hex_width();
     test_empty_notice_width();
+    test_limited_notice_width();
     if (failures != 0) {
         fprintf(stderr, "%d packet detail checks failed\n", failures);
         return 1;

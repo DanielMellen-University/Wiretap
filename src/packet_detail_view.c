@@ -158,7 +158,8 @@ void detail_view_draw_width(FILE *out, const DetailView *view, bool ansi, unsign
     options.width = width;
     packet_detail_render(out, &detail, &options);
     if (view->capture->limited) {
-        fputs("Note: only the first part of this capture was loaded.\n", out);
+        packet_detail_render_line(out, width,
+            "Note: only the first part of this capture was loaded.");
     }
     help_key_bar_print(out, HELP_VIEW_DETAIL, width);
 }
