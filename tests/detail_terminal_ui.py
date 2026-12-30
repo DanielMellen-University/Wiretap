@@ -78,6 +78,14 @@ class DetailTerminal:
         self.send(key)
         return self.wait_for(PACKET_TWO, after)
 
+    def open_help_and_press_next(self, at, key):
+        self.send(b"?")
+        help_at = self.wait_for(b"Wiretap help", at)
+        self.send(key)
+        frame_at = self.wait_for(FRAME, help_at)
+        self.wait_for(b"Wiretap help", frame_at)
+        return frame_at
+
     def clean_exit(self, after):
         self.wait_for(EXIT_SCREEN, after)
         assert self.process.wait(timeout=5) == 0
@@ -98,6 +106,16 @@ def test_ctrl_d_after_uppercase_next(path):
         terminal.clean_exit(at)
 
 
+def test_ctrl_quit_while_help_is_modal(path):
+    for next_key, quit_key in ((b"n", b"\x03"), (b"N", b"\x04")):
+        with DetailTerminal(path) as terminal:
+            packet_at = terminal.next_packet(next_key)
+            at = terminal.open_help_and_press_next(packet_at, next_key)
+            terminal.send(quit_key)
+            terminal.clean_exit(at)
+            assert b"Raw bytes" not in terminal.buffer[at:], "help exposed packet detail"
+
+
 def main():
     with tempfile.TemporaryDirectory() as directory:
         path = pathlib.Path(directory) / "detail.pcap"
@@ -107,6 +125,7 @@ def main():
         ]))
         test_ctrl_c_after_next(path)
         test_ctrl_d_after_uppercase_next(path)
+        test_ctrl_quit_while_help_is_modal(path)
     print("saved detail synthetic-terminal checks passed")
 
 
