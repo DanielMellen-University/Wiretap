@@ -140,13 +140,17 @@ void packet_detail_render(FILE *out, const PacketDetail *detail, const DetailRen
     packet_detail_render_hex(out, detail, options);
 }
 
-static size_t hex_row_slots(unsigned width)
+static size_t hex_row_slots(unsigned width, size_t offset)
 {
+    size_t digits = 4;
+    for (size_t high = offset >> 16; high != 0; high >>= 4) {
+        ++digits;
+    }
     size_t slots = width == 0 || width >= 76u ? 16u : width >= 44u ? 8u : 4u;
-    /* Four offset digits, two spaces, leading space, hex fields plus
+    /* Actual offset digits, two spaces, leading space, hex fields plus
        ASCII, optional group space, and three ASCII separator columns. */
     while (width != 0 && slots > 1u &&
-           10u + 4u * slots + (slots > 8u ? 1u : 0u) > width) {
+           digits + 6u + 4u * slots + (slots > 8u ? 1u : 0u) > width) {
         --slots;
     }
     return slots;
@@ -169,8 +173,8 @@ void packet_detail_render_hex(FILE *out, const PacketDetail *detail, const Detai
     if (detail->captured == 0) {
         fputs("(no bytes captured)\n", out);
     }
-    size_t per_row = hex_row_slots(options->width);
-    for (size_t row = 0; row < detail->captured; row += per_row) {
+    for (size_t row = 0; row < detail->captured;) {
+        size_t per_row = hex_row_slots(options->width, row);
         size_t count = detail->captured - row < per_row ? detail->captured - row : per_row;
         if (options->max_byte_lines != 0 && lines == options->max_byte_lines) {
             fprintf(out, "... %zu more bytes not shown\n", detail->captured - row);
@@ -228,6 +232,7 @@ void packet_detail_render_hex(FILE *out, const PacketDetail *detail, const Detai
             }
         }
         fputs("|\n", out);
+        row += count;
     }
     if (detail->truncated) {
         emitf(out, options->width,

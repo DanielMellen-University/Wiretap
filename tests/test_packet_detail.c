@@ -303,6 +303,26 @@ static void test_plain_hex_width(void)
     }
 }
 
+static void test_large_hex_offsets(void)
+{
+    const size_t length = 0x10004u;
+    uint8_t *bytes = malloc(length);
+    CHECK(bytes != NULL);
+    if (bytes == NULL) {
+        return;
+    }
+    memset(bytes, 'X', length);
+    bytes[length - 1u] = 'Z';
+    /* At 22 columns the width of a fourth offset digit versus a fifth
+       actually changes the number of slots on either side of the boundary. */
+    char *text = render_hex(bytes, length, 0, 0, 22, false, 0);
+    expect_line_width(text, 22);
+    expect_contains(text, "0000   58 58 58");
+    expect_contains(text, "10002   58 5a");
+    free(text);
+    free(bytes);
+}
+
 static void test_narrow_width(void)
 {
     DetailCapture capture;
@@ -376,6 +396,7 @@ int main(void)
     test_narrow_width();
     test_empty_view_quit();
     test_plain_hex_width();
+    test_large_hex_offsets();
     if (failures != 0) {
         fprintf(stderr, "%d packet detail checks failed\n", failures);
         return 1;
