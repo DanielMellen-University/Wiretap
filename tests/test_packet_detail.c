@@ -323,6 +323,21 @@ static void test_large_hex_offsets(void)
     free(bytes);
 }
 
+static void test_selected_hex_width(void)
+{
+    const uint8_t bytes[] = {0x41, 0x42, 0x43, 0x44, 0x45, 0x46, 0x47};
+    for (unsigned width = 20; width <= 25; ++width) {
+        char *text = render_hex(bytes, sizeof bytes, 1, 3, width, false, 0);
+        expect_line_width(text, width);
+        expect_contains(text, "[42");
+        expect_contains(text, "44]");
+        expect_contains(text, "[B");
+        expect_contains(text, "D]");
+        expect_contains(text, "47");
+        free(text);
+    }
+}
+
 static void test_narrow_width(void)
 {
     DetailCapture capture;
@@ -397,6 +412,7 @@ int main(void)
     test_empty_view_quit();
     test_plain_hex_width();
     test_large_hex_offsets();
+    test_selected_hex_width();
     if (failures != 0) {
         fprintf(stderr, "%d packet detail checks failed\n", failures);
         return 1;

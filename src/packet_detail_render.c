@@ -140,17 +140,19 @@ void packet_detail_render(FILE *out, const PacketDetail *detail, const DetailRen
     packet_detail_render_hex(out, detail, options);
 }
 
-static size_t hex_row_slots(unsigned width, size_t offset)
+static size_t hex_row_slots(unsigned width, size_t offset, bool highlight)
 {
     size_t digits = 4;
     for (size_t high = offset >> 16; high != 0; high >>= 4) {
         ++digits;
     }
     size_t slots = width == 0 || width >= 76u ? 16u : width >= 44u ? 8u : 4u;
-    /* Actual offset digits, two spaces, leading space, hex fields plus
-       ASCII, optional group space, and three ASCII separator columns. */
+    /* Hex highlights replace gaps; ASCII highlights add up to two
+       printable delimiters. Reserve them so rows stay consistently sized
+       before, within and after the selected field. */
+    size_t markers = highlight ? 2u : 0u;
     while (width != 0 && slots > 1u &&
-           digits + 6u + 4u * slots + (slots > 8u ? 1u : 0u) > width) {
+           digits + 6u + markers + 4u * slots + (slots > 8u ? 1u : 0u) > width) {
         --slots;
     }
     return slots;
@@ -174,7 +176,7 @@ void packet_detail_render_hex(FILE *out, const PacketDetail *detail, const Detai
         fputs("(no bytes captured)\n", out);
     }
     for (size_t row = 0; row < detail->captured;) {
-        size_t per_row = hex_row_slots(options->width, row);
+        size_t per_row = hex_row_slots(options->width, row, highlight);
         size_t count = detail->captured - row < per_row ? detail->captured - row : per_row;
         if (options->max_byte_lines != 0 && lines == options->max_byte_lines) {
             fprintf(out, "... %zu more bytes not shown\n", detail->captured - row);
