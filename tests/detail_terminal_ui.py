@@ -4,6 +4,7 @@ import fcntl
 import os
 import pathlib
 import pty
+import re
 import select
 import struct
 import subprocess
@@ -70,6 +71,13 @@ class DetailTerminal:
                 raise AssertionError(("terminal closed before", token, bytes(self.buffer)[-1000:]))
             self.buffer.extend(part)
         return at
+
+    def frame_containing(self, token, after=0):
+        at = self.wait_for(token, after)
+        start = self.buffer.rfind(FRAME, 0, at)
+        assert start >= 0, "expected an alternate-screen frame"
+        end = self.wait_for(FRAME, at)
+        return bytes(self.buffer[start + len(FRAME):end])
 
     def send(self, data):
         os.write(self.input_master, data)
@@ -147,6 +155,29 @@ def test_modal_next_does_not_advance_packet(path):
         terminal.clean_exit(quit_at)
 
 
+def assert_visible_width(frame, columns):
+    plain = re.sub(rb"\x1b\[[0-9;]*m", b"", frame)
+    assert b"\x1b" not in plain, plain
+    for line in plain.splitlines():
+        assert len(line) <= columns, (columns, line)
+
+
+def test_detail_and_help_fit_each_narrow_width(path):
+    for cols in range(20, 26):
+        with DetailTerminal(path, "--field", "1", cols=cols) as terminal:
+            detail = terminal.frame_containing(b"\x1b[7m")
+            assert b"Raw bytes" in detail
+            assert_visible_width(detail, cols)
+            after = len(terminal.buffer)
+            terminal.send(b"?")
+            help_frame = terminal.frame_containing(b"Wiretap help", after)
+            assert b"Raw bytes" not in help_frame
+            assert_visible_width(help_frame, cols)
+            quit_at = len(terminal.buffer)
+            terminal.send(b"q")
+            terminal.clean_exit(quit_at)
+
+
 def main():
     with tempfile.TemporaryDirectory() as directory:
         path = pathlib.Path(directory) / "detail.pcap"
@@ -159,6 +190,7 @@ def main():
         test_ctrl_quit_while_help_is_modal(path)
         test_hangup_leaves_output_open(path)
         test_modal_next_does_not_advance_packet(path)
+        test_detail_and_help_fit_each_narrow_width(path)
     print("saved detail synthetic-terminal checks passed")
 
 
