@@ -2,7 +2,7 @@
 
 ## 1.0.0
 
-- Read classic PCAP 2.4 with Ethernet or raw IP framing. Preview records, count protocols, or read plain-English summaries from a saved file.
+- Read classic PCAP 2.4 with Ethernet or raw IP framing, either byte order, and microsecond or nanosecond timestamps. For PCAPNG, export to [a supported classic PCAP format](docs/saved-captures.md) first.
 - Follow TCP, UDP, or echo conversations and rank hosts and conversations by bytes or packet count.
 - Inspect one saved packet's layers, field explanations, and highlighted bytes. The interactive view handles narrow terminals and exits cleanly on interrupted input.
 - Use built-in beginner help, a glossary, and keys fitted to each terminal view. Help pauses the keys underneath it.
