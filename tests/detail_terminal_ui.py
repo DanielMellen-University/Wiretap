@@ -1,0 +1,106 @@
+"""Exercise the real saved-packet detail CLI with synthetic fixtures only."""
+import errno
+import fcntl
+import os
+import pathlib
+import pty
+import select
+import struct
+import subprocess
+import sys
+import tempfile
+import termios
+import time
+
+from conversation_cli import pcap, tcp
+
+WIRETAP = sys.argv[1]
+ENTER_SCREEN = b"\x1b[?1049h"
+EXIT_SCREEN = b"\x1b[?1049l"
+FRAME = b"\x1b[H\x1b[2J"
+PACKET_TWO = b"Packet detail view | packet 2 of 2"
+
+
+class DetailTerminal:
+    def __init__(self, path, *flags, cols=80):
+        self.input_master, self.input_slave = pty.openpty()
+        self.output_master, output_slave = pty.openpty()
+        fcntl.ioctl(output_slave, termios.TIOCSWINSZ,
+                    struct.pack("HHHH", 80, cols, 0, 0))
+        self.input_mode = termios.tcgetattr(self.input_slave)
+        self.buffer = bytearray()
+        try:
+            # Output stays readable independently of the input terminal.
+            self.process = subprocess.Popen(
+                [WIRETAP, "--detail-view", *flags, str(path)],
+                stdin=self.input_slave, stdout=output_slave, stderr=output_slave,
+                env={**os.environ, "TERM": "xterm"}, start_new_session=True)
+        finally:
+            os.close(output_slave)
+
+    def __enter__(self):
+        self.wait_for(ENTER_SCREEN)
+        return self
+
+    def __exit__(self, *_):
+        try:
+            if self.process.poll() is None:
+                self.process.kill()
+            self.process.wait(timeout=5)
+        finally:
+            if self.input_master is not None:
+                os.close(self.input_master)
+            os.close(self.input_slave)
+            os.close(self.output_master)
+
+    def wait_for(self, token, after=0):
+        deadline = time.monotonic() + 5
+        while (at := self.buffer.find(token, after)) < 0:
+            remaining = deadline - time.monotonic()
+            if remaining <= 0 or not select.select([self.output_master], [], [], remaining)[0]:
+                raise AssertionError((token, bytes(self.buffer[after:])[-1000:]))
+            try:
+                part = os.read(self.output_master, 65536)
+            except OSError as error:
+                if error.errno != errno.EIO:
+                    raise
+                part = b""
+            if not part:
+                raise AssertionError(("terminal closed before", token, bytes(self.buffer)[-1000:]))
+            self.buffer.extend(part)
+        return at
+
+    def send(self, data):
+        os.write(self.input_master, data)
+
+    def next_packet(self, key):
+        after = len(self.buffer)
+        self.send(key)
+        return self.wait_for(PACKET_TWO, after)
+
+    def clean_exit(self, after):
+        self.wait_for(EXIT_SCREEN, after)
+        assert self.process.wait(timeout=5) == 0
+        assert termios.tcgetattr(self.input_slave) == self.input_mode, "input mode not restored"
+
+
+def test_ctrl_c_after_next(path):
+    with DetailTerminal(path) as terminal:
+        at = terminal.next_packet(b"n")
+        terminal.send(b"\x03")
+        terminal.clean_exit(at)
+
+
+def main():
+    with tempfile.TemporaryDirectory() as directory:
+        path = pathlib.Path(directory) / "detail.pcap"
+        path.write_bytes(pcap([
+            (1, 0, tcp(1, 2, 31000, 80, 0x18, b"synthetic first")),
+            (2, 0, tcp(2, 1, 80, 31000, 0x18, b"synthetic second")),
+        ]))
+        test_ctrl_c_after_next(path)
+    print("saved detail synthetic-terminal checks passed")
+
+
+if __name__ == "__main__":
+    main()

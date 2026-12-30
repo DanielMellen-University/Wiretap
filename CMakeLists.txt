@@ -115,6 +115,8 @@ if(BUILD_TESTING)
             "${CMAKE_CURRENT_SOURCE_DIR}/tests/pcap_ui.py" "$<TARGET_FILE:wiretap-filter-ui-test>" "$<TARGET_FILE:wiretap>")
         add_test(NAME wiretap-help-overlay-ui COMMAND "${Python3_EXECUTABLE}"
             "${CMAKE_CURRENT_SOURCE_DIR}/tests/help_overlay_ui.py" "$<TARGET_FILE:wiretap>" "$<TARGET_FILE:wiretap-filter-ui-test>")
+        add_test(NAME wiretap-detail-terminal-ui COMMAND "${Python3_EXECUTABLE}"
+            "${CMAKE_CURRENT_SOURCE_DIR}/tests/detail_terminal_ui.py" "$<TARGET_FILE:wiretap>")
     endif()
     add_test(NAME wiretap-bandwidth-cli COMMAND "${Python3_EXECUTABLE}"
         "${CMAKE_CURRENT_SOURCE_DIR}/tests/bandwidth_cli.py" "$<TARGET_FILE:wiretap>")
