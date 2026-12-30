@@ -317,7 +317,7 @@ TerminalKey terminal_poll(Terminal *terminal, unsigned milliseconds)
         }
         if (wait != WAIT_OBJECT_0 ||
             ReadConsoleInputW(input, &event, 1, &count) == 0 || count != 1) {
-            return KEY_QUIT;
+            return quit_without_character(&terminal->keys);
         }
         if (event.EventType == KEY_EVENT && event.Event.KeyEvent.bKeyDown) {
             const KEY_EVENT_RECORD *key = &event.Event.KeyEvent;
@@ -332,9 +332,11 @@ TerminalKey terminal_poll(Terminal *terminal, unsigned milliseconds)
             if (key->wVirtualKeyCode == VK_DOWN) {
                 return KEY_DOWN;
             }
-            if (key->wVirtualKeyCode == 'C' &&
-                (modifiers & (LEFT_CTRL_PRESSED | RIGHT_CTRL_PRESSED)) != 0) {
-                return KEY_QUIT;
+            if ((key->wVirtualKeyCode == 'C' || key->wVirtualKeyCode == 'D') &&
+                (modifiers & (LEFT_CTRL_PRESSED | RIGHT_CTRL_PRESSED)) != 0 &&
+                (modifiers & (LEFT_ALT_PRESSED | RIGHT_ALT_PRESSED)) == 0) {
+                /* A console may report the virtual key without a control byte. */
+                return quit_without_character(&terminal->keys);
             }
             if (character > 0 && character < 128 &&
                 (modifiers & (LEFT_ALT_PRESSED | RIGHT_ALT_PRESSED)) == 0) {
