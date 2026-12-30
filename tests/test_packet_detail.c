@@ -248,6 +248,61 @@ static void test_empty_view_quit(void)
     CHECK(view.quit);
 }
 
+static char *render_hex(const uint8_t *data, size_t length, size_t field_start,
+                        size_t field_length, unsigned width, bool ansi, size_t max_lines)
+{
+    PacketDetail detail = {0};
+    DetailRenderOptions options = {0};
+    detail.data = data;
+    detail.captured = length;
+    detail.original = length;
+    if (field_length != 0) {
+        detail.field_count = 1;
+        detail.fields[0].offset = field_start;
+        detail.fields[0].length = field_length;
+        options.selected_field = 1;
+    }
+    options.width = width;
+    options.ansi = ansi;
+    options.max_byte_lines = max_lines;
+    FILE *out = tmpfile();
+    if (out == NULL) {
+        return NULL;
+    }
+    packet_detail_render_hex(out, &detail, &options);
+    return slurp(out);
+}
+
+static void expect_line_width(const char *text, size_t width)
+{
+    size_t column = 0;
+    CHECK(text != NULL);
+    if (text == NULL) {
+        return;
+    }
+    for (const char *at = text; *at != '\0'; ++at) {
+        if (*at == '\n') {
+            column = 0;
+        } else if (++column > width) {
+            fprintf(stderr, "visible column %zu exceeds width %zu\n", column, width);
+            ++failures;
+            return;
+        }
+    }
+}
+
+static void test_plain_hex_width(void)
+{
+    const uint8_t bytes[] = {0x41, 0x42, 0x43, 0x44, 0x45};
+    for (unsigned width = 20; width <= 25; ++width) {
+        char *text = render_hex(bytes, sizeof bytes, 0, 0, width, false, 0);
+        expect_line_width(text, width);
+        expect_contains(text, "0000   41 42");
+        expect_contains(text, "45");
+        free(text);
+    }
+}
+
 static void test_narrow_width(void)
 {
     DetailCapture capture;
@@ -320,6 +375,7 @@ int main(void)
     test_view_keys();
     test_narrow_width();
     test_empty_view_quit();
+    test_plain_hex_width();
     if (failures != 0) {
         fprintf(stderr, "%d packet detail checks failed\n", failures);
         return 1;

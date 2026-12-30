@@ -140,6 +140,18 @@ void packet_detail_render(FILE *out, const PacketDetail *detail, const DetailRen
     packet_detail_render_hex(out, detail, options);
 }
 
+static size_t hex_row_slots(unsigned width)
+{
+    size_t slots = width == 0 || width >= 76u ? 16u : width >= 44u ? 8u : 4u;
+    /* Four offset digits, two spaces, leading space, hex fields plus
+       ASCII, optional group space, and three ASCII separator columns. */
+    while (width != 0 && slots > 1u &&
+           10u + 4u * slots + (slots > 8u ? 1u : 0u) > width) {
+        --slots;
+    }
+    return slots;
+}
+
 void packet_detail_render_hex(FILE *out, const PacketDetail *detail, const DetailRenderOptions *options)
 {
     size_t start = 0;
@@ -157,11 +169,7 @@ void packet_detail_render_hex(FILE *out, const PacketDetail *detail, const Detai
     if (detail->captured == 0) {
         fputs("(no bytes captured)\n", out);
     }
-    /* Narrow terminals get fewer bytes per hex row so the dump fits
-       instead of wrapping mid-row: 16 wide, 8 medium, 4 narrow. */
-    {
-    size_t per_row = options->width == 0 || options->width >= 76u ? 16u
-        : options->width >= 44u ? 8u : 4u;
+    size_t per_row = hex_row_slots(options->width);
     for (size_t row = 0; row < detail->captured; row += per_row) {
         size_t count = detail->captured - row < per_row ? detail->captured - row : per_row;
         if (options->max_byte_lines != 0 && lines == options->max_byte_lines) {
@@ -220,7 +228,6 @@ void packet_detail_render_hex(FILE *out, const PacketDetail *detail, const Detai
             }
         }
         fputs("|\n", out);
-    }
     }
     if (detail->truncated) {
         emitf(out, options->width,
