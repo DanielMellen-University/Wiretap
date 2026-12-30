@@ -18,6 +18,7 @@ WIRETAP = sys.argv[1]
 ENTER_SCREEN = b"\x1b[?1049h"
 EXIT_SCREEN = b"\x1b[?1049l"
 FRAME = b"\x1b[H\x1b[2J"
+PACKET_ONE = b"Packet detail view | packet 1 of 2"
 PACKET_TWO = b"Packet detail view | packet 2 of 2"
 
 
@@ -133,6 +134,19 @@ def test_hangup_leaves_output_open(path):
             terminal.clean_exit(at)
 
 
+def test_modal_next_does_not_advance_packet(path):
+    with DetailTerminal(path) as terminal:
+        packet_at = terminal.wait_for(PACKET_ONE)
+        at = terminal.open_help_and_press_next(packet_at, b"N")
+        terminal.send(b"?")
+        detail_at = terminal.wait_for(b"Raw bytes", at)
+        visible = terminal.buffer[terminal.buffer.rfind(FRAME, at, detail_at):detail_at]
+        assert PACKET_ONE in visible and PACKET_TWO not in visible, bytes(visible)
+        quit_at = len(terminal.buffer)
+        terminal.send(b"q")
+        terminal.clean_exit(quit_at)
+
+
 def main():
     with tempfile.TemporaryDirectory() as directory:
         path = pathlib.Path(directory) / "detail.pcap"
@@ -144,6 +158,7 @@ def main():
         test_ctrl_d_after_uppercase_next(path)
         test_ctrl_quit_while_help_is_modal(path)
         test_hangup_leaves_output_open(path)
+        test_modal_next_does_not_advance_packet(path)
     print("saved detail synthetic-terminal checks passed")
 
 
