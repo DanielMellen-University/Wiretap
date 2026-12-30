@@ -21,6 +21,7 @@ EXIT_SCREEN = b"\x1b[?1049l"
 FRAME = b"\x1b[H\x1b[2J"
 PACKET_ONE = b"Packet detail view | packet 1 of 2"
 PACKET_TWO = b"Packet detail view | packet 2 of 2"
+COMPACT_BAR = b"n/p  ? Help  Q Quit"
 
 
 class DetailTerminal:
@@ -167,11 +168,13 @@ def test_detail_and_help_fit_each_narrow_width(path):
         with DetailTerminal(path, "--field", "1", cols=cols) as terminal:
             detail = terminal.frame_containing(b"\x1b[7m")
             assert b"Raw bytes" in detail
+            assert detail.splitlines()[-1] == COMPACT_BAR
             assert_visible_width(detail, cols)
             after = len(terminal.buffer)
             terminal.send(b"?")
             help_frame = terminal.frame_containing(b"Wiretap help", after)
             assert b"Raw bytes" not in help_frame
+            assert help_frame.splitlines()[-1] == COMPACT_BAR
             assert_visible_width(help_frame, cols)
             quit_at = len(terminal.buffer)
             terminal.send(b"q")

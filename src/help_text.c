@@ -53,7 +53,11 @@ const char *help_key_bar(HelpView view)
 void help_key_bar_print(FILE *out, HelpView view, unsigned width)
 {
     char bar[160];
-    help_fit_line(help_key_bar(view), bar, sizeof bar, width);
+    /* Keep the Help and Quit hints discoverable even when there is no
+       room for the descriptive detail-view bar. */
+    const char *keys = view == HELP_VIEW_DETAIL && width != 0 && width < 30u
+        ? "n/p  ? Help  Q Quit" : help_key_bar(view);
+    help_fit_line(keys, bar, sizeof bar, width);
     fprintf(out, "%s\n", bar);
 }
 
