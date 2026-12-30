@@ -10,6 +10,6 @@
 - Use built-in beginner help, a glossary, and keys fitted to each terminal view. Help pauses the keys underneath it.
 - The local view can [filter displayed headers](docs/filters.md) by protocol, address family, address, or port. Conditions combine with AND; an invalid edit leaves the previous filter in place.
 - Review a short, explicitly authorized local session. The live display shows headers; an explicit save can produce a new classic PCAP containing packet bytes.
-- Build from C11 source on Linux or Windows. See [known limits](docs/privacy-and-limits.md).
+- Build from C11 source on Linux or Windows. See [saved-file and export limits](docs/saved-captures.md).
 
 For a first run, use the [synthetic sample](docs/quick-start.md).
