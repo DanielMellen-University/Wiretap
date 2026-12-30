@@ -173,13 +173,13 @@ void packet_detail_render_hex(FILE *out, const PacketDetail *detail, const Detai
     packet_detail_render_line(out, options->width, "");
     emitf(out, options->width, "Raw bytes (%zu captured):", detail->captured);
     if (detail->captured == 0) {
-        fputs("(no bytes captured)\n", out);
+        packet_detail_render_line(out, options->width, "(no bytes captured)");
     }
     for (size_t row = 0; row < detail->captured;) {
         size_t per_row = hex_row_slots(options->width, row, highlight);
         size_t count = detail->captured - row < per_row ? detail->captured - row : per_row;
         if (options->max_byte_lines != 0 && lines == options->max_byte_lines) {
-            fprintf(out, "... %zu more bytes not shown\n", detail->captured - row);
+            emitf(out, options->width, "... %zu more bytes not shown", detail->captured - row);
             break;
         }
         ++lines;

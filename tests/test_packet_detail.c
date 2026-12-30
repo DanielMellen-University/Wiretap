@@ -382,6 +382,21 @@ static void test_limited_notice_width(void)
     free(plain);
 }
 
+static void test_byte_dump_notices(void)
+{
+    const uint8_t bytes[] = {0x41, 0x42, 0x43, 0x44, 0x45};
+    char *empty = render_hex(bytes, 0, 0, 0, 20, false, 0);
+    expect_line_width(empty, 20);
+    expect_contains(empty, "(no bytes captured)");
+    free(empty);
+    char *limited = render_hex(bytes, sizeof bytes, 0, 0, 20, false, 1);
+    expect_line_width(limited, 20);
+    expect_contains(limited, "... 3 more bytes");
+    expect_contains(limited, "not\n  shown");
+    expect_missing(limited, "0002");
+    free(limited);
+}
+
 static void test_narrow_width(void)
 {
     DetailCapture capture;
@@ -459,6 +474,7 @@ int main(void)
     test_selected_hex_width();
     test_empty_notice_width();
     test_limited_notice_width();
+    test_byte_dump_notices();
     if (failures != 0) {
         fprintf(stderr, "%d packet detail checks failed\n", failures);
         return 1;
