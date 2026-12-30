@@ -205,6 +205,23 @@ def test_live_resize_keeps_selection_and_width(path):
         terminal.clean_exit(at)
 
 
+def test_empty_and_limited_capture_in_a_narrow_terminal(directory):
+    empty_path = directory / "empty.pcap"
+    empty_path.write_bytes(pcap([]))
+    limited_path = directory / "limited.pcap"
+    sample_packet = tcp(1, 2, 31000, 80, 0x18, b"synthetic")
+    limited_path.write_bytes(pcap([(i, 0, sample_packet) for i in range(4097)]))
+    for fixture, notice in ((empty_path, b"This capture"),
+                            (limited_path, b"Note: only the")):
+        with DetailTerminal(fixture, cols=20) as terminal:
+            frame = terminal.frame_containing(notice)
+            assert_visible_width(frame, 20)
+            assert frame.splitlines()[-1] == COMPACT_BAR
+            at = len(terminal.buffer)
+            terminal.send(b"q")
+            terminal.clean_exit(at)
+
+
 def main():
     with tempfile.TemporaryDirectory() as directory:
         path = pathlib.Path(directory) / "detail.pcap"
@@ -219,6 +236,7 @@ def main():
         test_modal_next_does_not_advance_packet(path)
         test_detail_and_help_fit_each_narrow_width(path)
         test_live_resize_keeps_selection_and_width(path)
+        test_empty_and_limited_capture_in_a_narrow_terminal(path.parent)
     print("saved detail synthetic-terminal checks passed")
 
 
