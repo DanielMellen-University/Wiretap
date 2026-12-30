@@ -132,7 +132,8 @@ void detail_view_draw_width(FILE *out, const DetailView *view, bool ansi, unsign
     DetailRenderOptions options;
     PacketDetail detail;
     if (view->capture->count == 0) {
-        fputs("Packet detail view\nThis capture contains no packets.\n", out);
+        packet_detail_render_line(out, width, "Packet detail view");
+        packet_detail_render_line(out, width, "This capture contains no packets.");
         help_key_bar_print(out, HELP_VIEW_DETAIL, width);
         return;
     }

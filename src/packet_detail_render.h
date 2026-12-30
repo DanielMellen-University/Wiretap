@@ -16,6 +16,9 @@ typedef struct {
     unsigned width;
 } DetailRenderOptions;
 
+/* Write one detail line, wrapping it to the known width without losing text. */
+void packet_detail_render_line(FILE *out, unsigned width, const char *text);
+
 /* Write the layer list, field explanations, and highlighted hex/ASCII dump. */
 void packet_detail_render(FILE *out, const PacketDetail *detail, const DetailRenderOptions *options);
 /* Write only the hex/ASCII dump. */

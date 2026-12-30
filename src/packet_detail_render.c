@@ -8,7 +8,7 @@
 /* Print one logical line, word-wrapped to width columns when width is
    known. Continuation lines keep a two-space indent so wrapped field
    explanations stay readable on narrow terminals. */
-static void emit_line(FILE *out, unsigned width, const char *text)
+void packet_detail_render_line(FILE *out, unsigned width, const char *text)
 {
     size_t length = strlen(text);
     if (width == 0 || length <= width) {
@@ -52,7 +52,7 @@ static void emitf(FILE *out, unsigned width, const char *format, ...)
     va_start(args, format);
     vsnprintf(line, sizeof line, format, args);
     va_end(args);
-    emit_line(out, width, line);
+    packet_detail_render_line(out, width, line);
 }
 
 static void byte_range_text(char *buffer, size_t capacity, const DetailField *field)
@@ -81,7 +81,7 @@ void packet_detail_render(FILE *out, const PacketDetail *detail, const DetailRen
     if (options->number != 0) {
         emitf(out, options->width, "Packet %" PRIu64 " detail", options->number);
     } else {
-        emit_line(out, options->width, "Packet detail");
+        packet_detail_render_line(out, options->width, "Packet detail");
     }
     emitf(out, options->width,
           "Captured %zu bytes, wire length %zu bytes, link type %" PRIu32,
@@ -91,7 +91,7 @@ void packet_detail_render(FILE *out, const PacketDetail *detail, const DetailRen
               "Truncated: capture cut after %zu bytes; %zu of %zu bytes on the wire were saved.",
               detail->captured, detail->captured, detail->original);
     } else {
-        emit_line(out, options->width, "Complete: all bytes on the wire were captured.");
+        packet_detail_render_line(out, options->width, "Complete: all bytes on the wire were captured.");
     }
     for (size_t layer = 0; layer < detail->layer_count; ++layer) {
         const DetailLayer *l = &detail->layers[layer];
@@ -100,7 +100,7 @@ void packet_detail_render(FILE *out, const PacketDetail *detail, const DetailRen
             emitf(out, options->width, "%s (bytes %zu-%zu)", l->name, l->offset,
                   l->offset + l->length - 1u);
         } else {
-            emit_line(out, options->width, l->name);
+            packet_detail_render_line(out, options->width, l->name);
         }
         for (size_t i = 0; i < l->field_count; ++i) {
             const DetailField *field = &detail->fields[l->first_field + i];
@@ -116,8 +116,8 @@ void packet_detail_render(FILE *out, const PacketDetail *detail, const DetailRen
         }
     }
     if (detail->field_count == 0) {
-        emit_line(out, options->width, "");
-        emit_line(out, options->width, "No layers could be decoded for this packet.");
+        packet_detail_render_line(out, options->width, "");
+        packet_detail_render_line(out, options->width, "No layers could be decoded for this packet.");
     }
     for (size_t i = 0; i < detail->note_count; ++i) {
         emitf(out, options->width, "Note at byte %zu: %s.", detail->note_offsets[i], detail->notes[i]);
@@ -170,7 +170,7 @@ void packet_detail_render_hex(FILE *out, const PacketDetail *detail, const Detai
         end = field->offset + field->length;
         highlight = field->length != 0;
     }
-    emit_line(out, options->width, "");
+    packet_detail_render_line(out, options->width, "");
     emitf(out, options->width, "Raw bytes (%zu captured):", detail->captured);
     if (detail->captured == 0) {
         fputs("(no bytes captured)\n", out);

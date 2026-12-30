@@ -338,6 +338,34 @@ static void test_selected_hex_width(void)
     }
 }
 
+static char *render_view_at_width(const DetailCapture *capture, unsigned width, bool help)
+{
+    DetailView view;
+    FILE *out = tmpfile();
+    if (out == NULL) {
+        return NULL;
+    }
+    detail_view_init(&view, capture, 0, 0);
+    view.help_visible = help;
+    detail_view_draw_width(out, &view, false, width);
+    return slurp(out);
+}
+
+static void test_empty_notice_width(void)
+{
+    DetailCapture capture = {0};
+    for (unsigned width = 20; width <= 25; ++width) {
+        char *text = render_view_at_width(&capture, width, false);
+        expect_line_width(text, width);
+        expect_contains(text, "This capture");
+        expect_contains(text, "packets.");
+        free(text);
+    }
+    char *plain = render_view_at_width(&capture, 0, false);
+    expect_contains(plain, "This capture contains no packets.\n");
+    free(plain);
+}
+
 static void test_narrow_width(void)
 {
     DetailCapture capture;
@@ -413,6 +441,7 @@ int main(void)
     test_plain_hex_width();
     test_large_hex_offsets();
     test_selected_hex_width();
+    test_empty_notice_width();
     if (failures != 0) {
         fprintf(stderr, "%d packet detail checks failed\n", failures);
         return 1;
