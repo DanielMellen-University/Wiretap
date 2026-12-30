@@ -86,10 +86,15 @@ class DetailTerminal:
         self.wait_for(b"Wiretap help", frame_at)
         return frame_at
 
+    def disconnect_input(self):
+        os.close(self.input_master)
+        self.input_master = None
+
     def clean_exit(self, after):
         self.wait_for(EXIT_SCREEN, after)
         assert self.process.wait(timeout=5) == 0
-        assert termios.tcgetattr(self.input_slave) == self.input_mode, "input mode not restored"
+        if self.input_master is not None:
+            assert termios.tcgetattr(self.input_slave) == self.input_mode, "input mode not restored"
 
 
 def test_ctrl_c_after_next(path):
@@ -116,6 +121,18 @@ def test_ctrl_quit_while_help_is_modal(path):
             assert b"Raw bytes" not in terminal.buffer[at:], "help exposed packet detail"
 
 
+def test_hangup_leaves_output_open(path):
+    for modal in (False, True):
+        with DetailTerminal(path) as terminal:
+            at = terminal.next_packet(b"N")
+            if modal:
+                at = terminal.open_help_and_press_next(at, b"n")
+            terminal.disconnect_input()
+            # Separate output proves termination came from input loss, not
+            # an output descriptor that failed on the next redraw.
+            terminal.clean_exit(at)
+
+
 def main():
     with tempfile.TemporaryDirectory() as directory:
         path = pathlib.Path(directory) / "detail.pcap"
@@ -126,6 +143,7 @@ def main():
         test_ctrl_c_after_next(path)
         test_ctrl_d_after_uppercase_next(path)
         test_ctrl_quit_while_help_is_modal(path)
+        test_hangup_leaves_output_open(path)
     print("saved detail synthetic-terminal checks passed")
 
 
