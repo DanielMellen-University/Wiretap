@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.20)
-project(Wiretap VERSION 0.1.0 LANGUAGES C)
+project(Wiretap VERSION 1.0.0 LANGUAGES C)
 
 set(wiretap_linux_framing "")
 if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
