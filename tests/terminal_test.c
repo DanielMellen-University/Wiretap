@@ -2,13 +2,40 @@
 
 #include <stdio.h>
 
+#if !defined(_WIN32)
+#include <unistd.h>
+#endif
+
 #define CHECK(condition) do { if (!(condition)) { \
     fprintf(stderr, "line %d: %s\n", __LINE__, #condition); return 1; \
 } } while (0)
 
+#if !defined(_WIN32)
+static int test_input_hangup(void)
+{
+    Terminal terminal = {0};
+    int endpoints[2];
+    int saved = dup(STDIN_FILENO);
+    CHECK(saved >= 0);
+    CHECK(pipe(endpoints) == 0);
+    CHECK(dup2(endpoints[0], STDIN_FILENO) == STDIN_FILENO);
+    CHECK(close(endpoints[0]) == 0);
+    CHECK(terminal_feed(&terminal.keys, 'N') == KEY_QUIT);
+    CHECK(close(endpoints[1]) == 0);
+    TerminalKey key = terminal_poll(&terminal, 0);
+    CHECK(dup2(saved, STDIN_FILENO) == STDIN_FILENO);
+    CHECK(close(saved) == 0);
+    CHECK(key == KEY_QUIT && terminal.keys.character == 0);
+    return 0;
+}
+#endif
+
 int main(void)
 {
     TerminalKeys keys = {0};
+#if !defined(_WIN32)
+    CHECK(test_input_hangup() == 0);
+#endif
     CHECK(terminal_feed(&keys, 27) == KEY_NONE);
     CHECK(terminal_feed(&keys, '[') == KEY_NONE);
     CHECK(terminal_feed(&keys, 'A') == KEY_UP);

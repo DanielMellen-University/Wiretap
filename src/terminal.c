@@ -207,10 +207,10 @@ TerminalKey terminal_poll(Terminal *terminal, unsigned milliseconds)
             return KEY_NONE;
         }
         if (result < 0 || (input.revents & (POLLERR | POLLHUP | POLLNVAL)) != 0) {
-            return KEY_QUIT;
+            return quit_without_character(&terminal->keys);
         }
         if (read(STDIN_FILENO, &byte, 1) != 1) {
-            return KEY_QUIT;
+            return quit_without_character(&terminal->keys);
         }
         if (byte == 27u) {
             terminal->escape_started_ms = terminal_now_ms();
