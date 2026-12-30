@@ -23,6 +23,9 @@ int main(void)
     CHECK(terminal_feed(&keys, 's') == KEY_SORT_ORDER);
     CHECK(terminal_feed(&keys, 'y') == KEY_YES);
     CHECK(terminal_feed(&keys, 'n') == KEY_QUIT && keys.character == 'n');
+    CHECK(terminal_feed(&keys, 3) == KEY_QUIT && keys.character == 0);
+    CHECK(terminal_feed(&keys, 'N') == KEY_QUIT && keys.character == 'N');
+    CHECK(terminal_feed(&keys, 4) == KEY_QUIT && keys.character == 0);
     CHECK(terminal_feed(&keys, 'p') == KEY_TEXT && keys.character == 'p');
     CHECK(terminal_feed(&keys, 'q') == KEY_QUIT);
     CHECK(terminal_feed(&keys, 3) == KEY_QUIT);

@@ -3,12 +3,21 @@
 
 #include <stdio.h>
 
+/* n/N carries a character for the detail view; a non-text quit
+   must not inherit that character or a partial escape sequence. */
+static TerminalKey quit_without_character(TerminalKeys *keys)
+{
+    keys->escape = 0;
+    keys->character = 0;
+    return KEY_QUIT;
+}
+
 TerminalKey terminal_feed(TerminalKeys *keys, unsigned char byte)
 {
     unsigned previous = keys->escape;
     keys->escape = 0;
     if (byte == 3u || byte == 4u) {
-        return KEY_QUIT;
+        return quit_without_character(keys);
     }
     if (byte == 27u) {
         keys->escape = 1;
