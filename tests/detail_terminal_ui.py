@@ -91,6 +91,13 @@ def test_ctrl_c_after_next(path):
         terminal.clean_exit(at)
 
 
+def test_ctrl_d_after_uppercase_next(path):
+    with DetailTerminal(path) as terminal:
+        at = terminal.next_packet(b"N")
+        terminal.send(b"\x04")
+        terminal.clean_exit(at)
+
+
 def main():
     with tempfile.TemporaryDirectory() as directory:
         path = pathlib.Path(directory) / "detail.pcap"
@@ -99,6 +106,7 @@ def main():
             (2, 0, tcp(2, 1, 80, 31000, 0x18, b"synthetic second")),
         ]))
         test_ctrl_c_after_next(path)
+        test_ctrl_d_after_uppercase_next(path)
     print("saved detail synthetic-terminal checks passed")
 
 
