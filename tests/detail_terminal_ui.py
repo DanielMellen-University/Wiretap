@@ -96,6 +96,10 @@ class DetailTerminal:
         self.wait_for(b"Wiretap help", frame_at)
         return frame_at
 
+    def resize(self, columns):
+        fcntl.ioctl(self.output_master, termios.TIOCSWINSZ,
+                    struct.pack("HHHH", 80, columns, 0, 0))
+
     def disconnect_input(self):
         os.close(self.input_master)
         self.input_master = None
@@ -181,6 +185,26 @@ def test_detail_and_help_fit_each_narrow_width(path):
             terminal.clean_exit(quit_at)
 
 
+def test_live_resize_keeps_selection_and_width(path):
+    with DetailTerminal(path, "--field", "1") as terminal:
+        wide = terminal.frame_containing(PACKET_ONE)
+        assert b"next/previous packet" in wide
+        assert b"\x1b[7m" in wide
+        at = len(terminal.buffer)
+        terminal.resize(20)
+        narrow = terminal.frame_containing(COMPACT_BAR, at)
+        assert b"\x1b[7m" in narrow
+        assert_visible_width(narrow, 20)
+        at = len(terminal.buffer)
+        terminal.resize(80)
+        wide_again = terminal.frame_containing(b"next/previous packet", at)
+        assert PACKET_ONE in wide_again
+        assert wide_again == wide, "resize changed packet or field state"
+        at = len(terminal.buffer)
+        terminal.send(b"q")
+        terminal.clean_exit(at)
+
+
 def main():
     with tempfile.TemporaryDirectory() as directory:
         path = pathlib.Path(directory) / "detail.pcap"
@@ -194,6 +218,7 @@ def main():
         test_hangup_leaves_output_open(path)
         test_modal_next_does_not_advance_packet(path)
         test_detail_and_help_fit_each_narrow_width(path)
+        test_live_resize_keeps_selection_and_width(path)
     print("saved detail synthetic-terminal checks passed")
 
 
