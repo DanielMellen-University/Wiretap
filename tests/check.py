@@ -126,7 +126,7 @@ class CommandTests(unittest.TestCase):
         self.assertIn("never elevates itself", result.stdout)
 
     def test_version(self):
-        self.assertEqual(run("--version").stdout.strip(), "Wiretap 0.1.0")
+        self.assertEqual(run("--version").stdout.strip(), "Wiretap 1.0.0")
 
     def test_local_capture_requires_explicit_selection_and_consent(self):
         for args in (("--capture-summary",), ("--capture-summary", "example0"),

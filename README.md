@@ -19,6 +19,8 @@ The recording runs the real program on the synthetic capture from `examples/make
 - Previews packets as time, endpoints, protocol, length, and a one-line summary, or prints aggregate counts with `--summary`.
 - Explains saved packets in plain English, including DNS questions, HTTP methods and status codes, and the site name in a TLS ClientHello, while keeping paths, headers, and bodies hidden.
 - Groups a saved capture into conversations you can follow in timestamp order.
+- Explains a saved packet's layers and fields in the [packet detail view](docs/packet-detail.md).
+- Opens [saved captures](docs/saved-captures.md) in classic PCAP format. Saving is explicit; files may contain payloads.
 - Ranks hosts and conversations by bytes or packet count for a saved capture, and during a short local capture.
 - Offers a consent-first local view with filters by protocol, address, or port. Capture stops after three seconds or 128 reads.
 - Runs on Linux and Windows from one C11 codebase, built with CMake and checked by CI on both systems.
@@ -166,7 +168,7 @@ flowchart LR
 
 ## Project status
 
-Wiretap is pre-1.0 (the build reports version 0.1.0). The saved-file preview, plain-English summaries, conversation follow, live filter, and bandwidth ranking are in and tested. Packet layer and hex detail, saving captures from the tool, further terminal onboarding polish, and a 1.0 release are still on the [backlog](BACKLOG.md), so this README describes only what the current code does.
+This source builds Wiretap 1.0.0. Use the synthetic sample to try saved-file previews, plain-English summaries, packet detail, conversation follow, and bandwidth rankings. The terminal also includes built-in help and a short, permission-gated local view. This is a source build guide, not a claim that a release or prebuilt downloads have been published.
 
 ## Documentation and license
 

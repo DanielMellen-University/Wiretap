@@ -152,7 +152,7 @@ int main(int argc, char *argv[])
         return 0;
     }
     if (argc == 2 && strcmp(argv[1], "--version") == 0) {
-        puts("Wiretap 0.1.0");
+        puts("Wiretap 1.0.0");
         return 0;
     }
     if (argc == 2 && strcmp(argv[1], "--help") == 0) {
