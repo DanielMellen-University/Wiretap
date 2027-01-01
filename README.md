@@ -19,6 +19,8 @@ The recording runs the real program on the synthetic capture from `examples/make
 - Previews packets as time, endpoints, protocol, length, and a one-line summary, or prints aggregate counts with `--summary`.
 - Explains saved packets in plain English, including DNS questions, HTTP methods and status codes, and the site name in a TLS ClientHello, while keeping paths, headers, and bodies hidden.
 - Groups a saved capture into conversations you can follow in timestamp order.
+- Explains a saved packet's layers and fields in the [packet detail view](docs/packet-detail.md).
+- Opens [saved captures](docs/saved-captures.md) in classic PCAP format. Saving is explicit; files may contain payloads.
 - Ranks hosts and conversations by bytes or packet count for a saved capture, and during a short local capture.
 - Offers a consent-first local view with filters by protocol, address, or port. Capture stops after three seconds or 128 reads.
 - Runs on Linux and Windows from one C11 codebase, built with CMake and checked by CI on both systems.
